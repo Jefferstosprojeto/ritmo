@@ -1,7 +1,7 @@
 import { expand, total, locate, Clock, crossed, workOverlap, sanitize, fmt, fmtClock, short, ink, encode, decode, uid, COLORS, DEF, MAX_STEPS, PHASE_NAME } from './engine.js';
 import { CATEGORIES, blank } from './templates.js';
 import { store, FORMATS, DEFAULTS } from './store.js';
-import { unlock, wake, play, preview, speak, hush, GROUPS, SOUNDS } from './audio.js';
+import { unlock, wake, play, preview, speak, hush, rest, GROUPS, SOUNDS } from './audio.js';
 
 // ---------- utilidades ----------
 const root = document.getElementById('app');
@@ -469,7 +469,7 @@ function openPlayer(w, from = null, origin = tab) {
     clearInterval(s.timer); s.timer = setInterval(() => { if (session === s && document.hidden) frame(); }, 250);
     cancelAnimationFrame(s.raf); loop();
   }
-  function halt() { frame(); if (session !== s) return; s.clock.pause(); s.last = s.clock.pos(); cancelAnimationFrame(s.raf); clearInterval(s.timer); keepAwake(false); hush(); paintPlay(); persist(); }
+  function halt() { frame(); if (session !== s) return; s.clock.pause(); s.last = s.clock.pos(); cancelAnimationFrame(s.raf); clearInterval(s.timer); keepAwake(false); hush(); rest(); paintPlay(); persist(); }
   function flip() { if (s.clock.running) halt(); else run(); }
   function jump(d) {
     frame(); if (session !== s) return;
@@ -479,7 +479,7 @@ function openPlayer(w, from = null, origin = tab) {
     if (t >= steps.length) { if (!sw) finish(); return; }
     t = Math.max(0, t); s.clock.seek(steps[t].start); s.last = steps[t].start; s.idx = -2; frame(); paintPlay();
   }
-  function leave() { cancelAnimationFrame(s.raf); clearInterval(s.timer); if (session === s) session = null; keepAwake(false); hush(); document.removeEventListener('keydown', keys); }
+  function leave() { cancelAnimationFrame(s.raf); clearInterval(s.timer); if (session === s) session = null; keepAwake(false); hush(); rest(); document.removeEventListener('keydown', keys); }
   function record(done) {
     return s.elapsed >= 5 ? warn(store.addHistory({ id: uid(), date: Date.now(), name: w.name, color: w.color, elapsed: Math.round(s.elapsed), work: Math.round(s.work), done })) : false;
   }
@@ -551,6 +551,8 @@ function viewSounds(back = () => go('ajustes')) {
   const tog = (k, n, t) => toggle(n, t, st[k], v => { st[k] = v; save(); if (k === 'voice') paint(); });
   const slider = (k, n, test) => h('label', { class: 'row' }, h('b', {}, n), h('input', { type: 'range', min: '0', max: '100', value: String(st[k]), onchange: e => { st[k] = +e.target.value; save(); test(); } }));
   const paint = () => put(page, bar(ib('back', 'Voltar', back), 'Sons'), h('div', { class: 'ed' },
+    h('button', { class: 'btn', onclick: () => { preview(st.defaultSound, st); setTimeout(() => speak('Som funcionando', { ...st, voice: true }), 900); setTimeout(rest, 4000); } }, icon('sound'), 'Testar som'),
+    h('p', { class: 'hint' }, 'Não ouviu? Confira o volume e o botão de silencioso do iPhone. Para tocar mesmo no silencioso, desligue "Tocar junto com a música" lá embaixo.'),
     slider('volume', 'Volume geral', () => preview(st.defaultSound, st)),
     h('h3', {}, 'Som do intervalo'),
     tog('intervalSound', 'Som na troca de intervalo'),
@@ -563,7 +565,7 @@ function viewSounds(back = () => go('ajustes')) {
       slider('voiceVolume', 'Volume da voz', () => { unlock(st); speak('Exercício', st); })],
     h('h3', {}, 'Outros'),
     tog('vibrate', 'Vibrar', 'Só funciona no Android'),
-    tog('mixMusic', 'Tocar junto com a música', 'Desligado: no iPhone, soa mesmo no modo silencioso'),
+    tog('mixMusic', 'Tocar junto com a música', 'Ligado: segue o botão de silencioso do iPhone. Desligado: toca mesmo no silencioso, mas pausa a música'),
     h('button', { class: 'link danger', onclick: () => { for (const k of ['volume', 'defaultSound', 'intervalSound', 'soundVolume', 'voice', 'countdown', 'ten', 'half', 'sayName', 'voiceVolume', 'tick', 'vibrate', 'mixMusic']) st[k] = DEFAULTS[k]; save(); paint(); toast('Sons padrão restaurados'); } }, icon('redo'), 'Restaurar sons padrão')));
   full(); show(page); paint();
 }

@@ -1,20 +1,31 @@
 // Sons sintetizados no aparelho (nenhum arquivo de áudio) e voz do sistema.
-let ctx = null, gain = null;
+let ctx = null, gain = null, keeper = null;
 
-/** Precisa ser chamado dentro de um toque do usuário (regra do iOS). */
+/**
+ * Precisa ser chamado dentro de um toque do usuário (regra do iOS).
+ * Com `mixMusic` desligado, um áudio silencioso em repetição põe o iPhone no modo
+ * de reprodução: os avisos tocam mesmo com o botão de silencioso ligado.
+ */
 export function unlock(settings) {
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) return;
-  // iOS: 'transient' toca por cima da música; 'playback' soa mesmo no silencioso
-  try { if (navigator.audioSession) navigator.audioSession.type = settings.mixMusic ? 'transient' : 'playback'; } catch { /* opcional */ }
+  try { if (navigator.audioSession) navigator.audioSession.type = settings.mixMusic ? 'ambient' : 'playback'; } catch { /* opcional */ }
   if (!ctx) {
     ctx = new AC();
     gain = ctx.createGain();
     const comp = ctx.createDynamicsCompressor();
     gain.connect(comp); comp.connect(ctx.destination);
   }
-  wake();
+  if (ctx.state !== 'running') ctx.resume().catch(() => {});
+  // toque silencioso: destrava o áudio em iPhones mais antigos
+  try { const src = ctx.createBufferSource(); src.buffer = ctx.createBuffer(1, 1, 22050); src.connect(ctx.destination); src.start(0); } catch { /* ignora */ }
+  if (!settings.mixMusic) {
+    if (!keeper) { keeper = new Audio('sounds/silencio.wav'); keeper.loop = true; keeper.setAttribute('playsinline', ''); }
+    keeper.play().catch(() => {});
+  } else keeper?.pause();
 }
+/** Solta o modo de reprodução quando o treino para. */
+export function rest() { keeper?.pause(); }
 export function wake() { if (ctx && ctx.state !== 'running') ctx.resume().catch(() => {}); }
 
 function tone(freq, at, dur, { type = 'sine', vol = 0.6, to = null, attack = 0.008 } = {}) {
@@ -68,14 +79,16 @@ const BANK = {
 };
 
 function out(name, level) {
-  if (!ctx || ctx.state !== 'running' || !BANK[name]) return;
-  gain.gain.value = level;
-  BANK[name]();
+  if (!ctx || !BANK[name]) return;
+  const go = () => { gain.gain.value = level; BANK[name](); };
+  // o iPhone libera o áudio um instante depois do toque: espera em vez de perder o som
+  if (ctx.state === 'running') go();
+  else ctx.resume().then(() => { if (ctx.state === 'running') go(); }).catch(() => {});
 }
 /** Som de aviso durante o treino. */
 export function play(name, st) { out(name, st.volume / 100 * st.soundVolume / 100); }
 /** Pré-escuta nos ajustes, mesmo com o som do intervalo desligado. */
-export function preview(name, st) { unlock(st); setTimeout(() => out(name, Math.max(0.2, st.volume / 100 * st.soundVolume / 100)), 30); }
+export function preview(name, st) { unlock(st); out(name, Math.max(0.2, st.volume / 100 * st.soundVolume / 100)); }
 
 export function speak(text, st) {
   if (!st.voice || !('speechSynthesis' in window)) return;
@@ -83,7 +96,8 @@ export function speak(text, st) {
   u.lang = 'pt-BR'; u.volume = st.volume / 100 * st.voiceVolume / 100; u.rate = 1.1;
   const v = speechSynthesis.getVoices(), pick = v.find(x => /pt[-_]BR/i.test(x.lang)) || v.find(x => /^pt/i.test(x.lang));
   if (pick) u.voice = pick;
-  speechSynthesis.cancel();
+  // no iPhone, cancelar e falar em seguida às vezes perde a fala
+  if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel();
   speechSynthesis.speak(u);
 }
 export const hush = () => window.speechSynthesis?.cancel();
