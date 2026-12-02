@@ -1,6 +1,9 @@
 // Motor puro: sem DOM, sem áudio. Tudo em segundos.
 export const MAX_STEPS = 5000;
-export const COLORS = ['#ff6b4a', '#ffb020', '#4fd1a5', '#4aa8ff', '#a98bff', '#ff7eb6'];
+// paleta própria: amarelo, laranja, vermelho, verde, azul, roxo
+export const COLORS = ['#ffd23f', '#ff8c2b', '#f2433a', '#8be04e', '#2f8cff', '#b45cff'];
+export const DEF = { prepare: COLORS[0], work: COLORS[3], rest: COLORS[2], cycleRest: COLORS[5], cooldown: COLORS[4], lap: COLORS[3] };
+export const PHASE_NAME = { prepare: 'Preparar', cycleRest: 'Descanso entre ciclos', cooldown: 'Relaxar', lap: 'Tempo de volta' };
 export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
 const int = (v, lo, hi, d) => {
@@ -8,31 +11,40 @@ const int = (v, lo, hi, d) => {
   return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d;
 };
 const str = (v, n, d) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, n) : d);
+const hex = (v, d) => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : d);
+const snd = v => (typeof v === 'string' && /^[a-z0-9-]{1,20}$/.test(v) ? v : '');
+const look = (o, type) => ({ color: hex(o?.color, DEF[type]), sound: snd(o?.sound) });
 
-/** Normaliza um treino vindo do editor, do armazenamento ou de um backup. */
+/** Normaliza um treino vindo do editor, do armazenamento, de um link ou de um backup. */
 export function sanitize(w) {
   if (!w || typeof w !== 'object' || Array.isArray(w)) return null;
+  const mode = w.mode === 'stopwatch' ? 'stopwatch' : 'timer';
   const rounds = (Array.isArray(w.rounds) ? w.rounds : []).slice(0, 20).map(r => {
     const iv = (Array.isArray(r?.intervals) ? r.intervals : [])
       .filter(i => i && typeof i === 'object').slice(0, 20)
       .map(i => {
         const kind = i.kind === 'rest' ? 'rest' : 'work';
-        return { kind, name: str(i.name, 30, kind === 'rest' ? 'Descanso' : 'Exercício'), seconds: int(i.seconds, 1, 35999, 30) };
+        return { kind, name: str(i.name, 30, kind === 'rest' ? 'Descansar' : 'Exercício'), seconds: int(i.seconds, 1, 35999, 30), ...look(i, kind) };
       });
-    return { intervals: iv.length ? iv : [{ kind: 'work', name: 'Exercício', seconds: 30 }], repeats: int(r?.repeats, 1, 99, 1) };
+    return { intervals: iv.length ? iv : [{ kind: 'work', name: 'Exercício', seconds: 30, ...look(null, 'work') }], repeats: int(r?.repeats, 1, 99, 1) };
   });
+  const ph = w.phase && typeof w.phase === 'object' ? w.phase : {};
   return {
     id: /^[\w-]{1,40}$/.test(w.id) ? w.id : uid(),
-    name: str(w.name, 40, 'Meu treino'),
-    color: /^#[0-9a-f]{6}$/i.test(w.color) ? w.color : COLORS[0],
+    mode,
+    name: str(w.name, 40, mode === 'stopwatch' ? 'Cronômetro' : 'Novo timer'),
+    desc: typeof w.desc === 'string' ? w.desc.trim().slice(0, 80) : '',
+    color: hex(w.color, COLORS[3]),
     prepare: int(w.prepare, 0, 3599, 10),
+    lap: int(w.lap, 0, 35999, 60),
     rounds: rounds.length ? rounds : [{
-      intervals: [{ kind: 'work', name: 'Exercício', seconds: 30 }, { kind: 'rest', name: 'Descanso', seconds: 15 }], repeats: 4,
+      intervals: [{ kind: 'work', name: 'Exercício', seconds: 20, ...look(null, 'work') }, { kind: 'rest', name: 'Descansar', seconds: 10, ...look(null, 'rest') }], repeats: 8,
     }],
     cycles: int(w.cycles, 1, 99, 1),
     cycleRest: int(w.cycleRest, 0, 3599, 0),
     cooldown: int(w.cooldown, 0, 3599, 0),
     skipLastRest: w.skipLastRest !== false,
+    phase: { prepare: look(ph.prepare, 'prepare'), cycleRest: look(ph.cycleRest, 'cycleRest'), cooldown: look(ph.cooldown, 'cooldown') },
   };
 }
 
@@ -42,11 +54,15 @@ export function expand(w) {
   let t = 0;
   const add = (type, name, seconds, extra) => {
     if (!(seconds > 0) || out.length >= MAX_STEPS) return;
-    out.push({ type, name, seconds, start: t, end: t + seconds, ...extra });
+    out.push({ type, name, seconds, start: t, end: t + seconds, color: DEF[type], sound: '', ...extra });
     t += seconds;
   };
-  const first = { repsLeft: w.rounds[0].repeats, cyclesLeft: w.cycles };
-  add('prepare', 'Preparar', w.prepare, first);
+  const first = { repsLeft: w.rounds[0].repeats, cyclesLeft: w.cycles, ...w.phase.prepare };
+  add('prepare', PHASE_NAME.prepare, w.prepare, first);
+  if (w.mode === 'stopwatch') {
+    add('lap', PHASE_NAME.lap, Infinity, { lap: w.lap, repsLeft: 0, cyclesLeft: 0 });
+    return out;
+  }
   for (let c = 0; c < w.cycles && out.length < MAX_STEPS; c++) {
     const lastCycle = c === w.cycles - 1;
     w.rounds.forEach((r, ri) => {
@@ -55,13 +71,13 @@ export function expand(w) {
           const tail = ri === w.rounds.length - 1 && p === r.repeats - 1 && ii === r.intervals.length - 1;
           // o descanso do fim só é pulado se não separar dois ciclos
           if (tail && iv.kind === 'rest' && w.skipLastRest && r.intervals.length > 1 && (lastCycle || w.cycleRest > 0)) return;
-          add(iv.kind, iv.name, iv.seconds, { repsLeft: r.repeats - p, cyclesLeft: w.cycles - c, round: ri + 1, rounds: w.rounds.length });
+          add(iv.kind, iv.name, iv.seconds, { color: iv.color, sound: iv.sound, repsLeft: r.repeats - p, cyclesLeft: w.cycles - c, round: ri + 1, rounds: w.rounds.length, ri, ii });
         });
       }
     });
-    if (!lastCycle) add('cycleRest', 'Descanso entre ciclos', w.cycleRest, { repsLeft: w.rounds[0].repeats, cyclesLeft: w.cycles - c - 1 });
+    if (!lastCycle) add('cycleRest', PHASE_NAME.cycleRest, w.cycleRest, { ...w.phase.cycleRest, repsLeft: w.rounds[0].repeats, cyclesLeft: w.cycles - c - 1 });
   }
-  add('cooldown', 'Volta à calma', w.cooldown, { repsLeft: 0, cyclesLeft: 0 });
+  add('cooldown', PHASE_NAME.cooldown, w.cooldown, { ...w.phase.cooldown, repsLeft: 0, cyclesLeft: 0 });
   return out;
 }
 
@@ -96,23 +112,48 @@ export function crossed(a, b) {
 }
 
 export const workOverlap = (s, a, b) => s.reduce(
-  (n, x) => n + (x.type === 'work' ? Math.max(0, Math.min(b, x.end) - Math.max(a, x.start)) : 0), 0);
+  (n, x) => n + (x.type === 'work' || x.type === 'lap' ? Math.max(0, Math.min(b, x.end) - Math.max(a, x.start)) : 0), 0);
 
+const p2 = v => String(v).padStart(2, '0');
 export function fmt(sec) {
   const n = Math.max(0, Math.floor(sec)), h = Math.floor(n / 3600);
-  const p = v => String(v).padStart(2, '0');
-  return (h ? h + ':' : '') + p(Math.floor(n % 3600 / 60)) + ':' + p(n % 60);
+  return (h ? h + ':' : '') + p2(Math.floor(n % 3600 / 60)) + ':' + p2(n % 60);
+}
+/** Tempo do player no formato escolhido. `up` = contagem crescente (cronômetro). */
+export function fmtClock(sec, format = '00:00', up = false) {
+  sec = Math.max(0, sec);
+  if (format === '00:00') return fmt(up ? sec : Math.ceil(sec - 1e-9));
+  const cs = Math.floor(sec * 100 + 1e-6), n = Math.floor(cs / 100), h = Math.floor(n / 3600), m = Math.floor(n % 3600 / 60), s = n % 60;
+  const head = h ? h + ':' + p2(m) : format === '0:00.0' ? String(m) : p2(m);
+  return head + ':' + p2(s) + (format === '0:00.0' ? '.' + Math.floor(cs % 100 / 10) : '.' + p2(cs % 100));
+}
+/** Tempo curto do editor: ":20", "1:30", "1:00:00". */
+export function short(sec) {
+  const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60;
+  return h ? `${h}:${p2(m)}:${p2(s)}` : m ? `${m}:${p2(s)}` : ':' + p2(s);
 }
 
-export function presets() {
-  const ex = (s, n = 'Exercício') => ({ kind: 'work', name: n, seconds: s });
-  const re = s => ({ kind: 'rest', name: 'Descanso', seconds: s });
-  return [
-    { id: 'p-tabata', name: 'Tabata', color: COLORS[0], rounds: [{ intervals: [ex(20), re(10)], repeats: 8 }] },
-    { id: 'p-hiit', name: 'HIIT 40/20', color: COLORS[1], rounds: [{ intervals: [ex(40), re(20)], repeats: 6 }], cycles: 3, cycleRest: 60, cooldown: 60 },
-    { id: 'p-circ', name: 'Circuito', color: COLORS[2], rounds: [{ intervals: [ex(45, 'Agachamento'), re(15), ex(45, 'Flexão'), re(15), ex(45, 'Prancha'), re(15)], repeats: 1 }], cycles: 3, cycleRest: 90, cooldown: 60 },
-    { id: 'p-box', name: 'Boxe', color: COLORS[3], prepare: 15, rounds: [{ intervals: [ex(180, 'Round'), re(60)], repeats: 5 }] },
-    { id: 'p-emom', name: 'EMOM 10', color: COLORS[4], rounds: [{ intervals: [ex(60, 'Minuto')], repeats: 10 }] },
-    { id: 'p-pir', name: 'Pirâmide', color: COLORS[5], rounds: [20, 30, 40, 30, 20].map(s => ({ intervals: [ex(s), re(15)], repeats: 1 })) },
-  ].map(sanitize);
+/** Cor do texto sobre uma cor de fundo. */
+export function ink(c) {
+  const v = parseInt(c.slice(1), 16), f = x => { x /= 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; };
+  const L = 0.2126 * f(v >> 16) + 0.7152 * f(v >> 8 & 255) + 0.0722 * f(v & 255);
+  return L > 0.3 ? '#101010' : '#ffffff';
+}
+
+/** Link de compartilhamento: o treino vai no próprio endereço, sem servidor. */
+export function encode(w) {
+  const x = sanitize(w); delete x.id;
+  const b = new TextEncoder().encode(JSON.stringify(x));
+  let s = ''; b.forEach(c => { s += String.fromCharCode(c); });
+  return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+export function decode(code) {
+  const m = String(code).trim().match(/(?:[#&?]t=)?([A-Za-z0-9_-]{8,20000})$/);
+  if (!m) return null;
+  try {
+    const bin = atob(m[1].replace(/-/g, '+').replace(/_/g, '/'));
+    const w = sanitize(JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0)))));
+    if (w) w.id = uid();
+    return w;
+  } catch { return null; }
 }

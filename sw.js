@@ -1,6 +1,6 @@
 // Ao mudar qualquer arquivo, troque a versão para os celulares atualizarem.
-const VERSION = 'ritmo-v1';
-const FILES = ['./', 'index.html', 'css/style.css', 'js/app.js', 'js/engine.js', 'js/store.js', 'js/audio.js', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
+const VERSION = 'ritmo-v2';
+const FILES = ['./', 'index.html', 'css/style.css', 'js/app.js', 'js/engine.js', 'js/store.js', 'js/audio.js', 'js/templates.js', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 self.addEventListener('install', e => e.waitUntil(
   caches.open(VERSION).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(

@@ -5,15 +5,17 @@ Timer de treino instalável no celular (PWA), sem conta, sem anúncio e sem serv
 **Abrir:** https://jefferstosprojeto.github.io/ritmo/
 
 ## Funções
-- Treinos ilimitados com preparo, rounds, intervalos com nome e tempo próprios, repetições, ciclos, descanso entre ciclos e volta à calma
-- Modelos: Tabata, HIIT, circuito, boxe, EMOM e pirâmide
-- Player com tempo gigante, próximo intervalo, repetições e ciclos restantes, pausa, avançar e voltar, retrato e paisagem
-- Sons, contagem 3-2-1, tique, voz em português, aviso de metade, flash e vibração
-- Retoma um treino interrompido
-- Cronômetro com voltas
-- Diário com meta semanal
-- Backup em arquivo
-- Funciona offline
+- **Meus timers**, **Modelos** e **Ajustes**, como num app de timer de treino
+- Timers ilimitados: preparar, séries com intervalos, rondas, ciclos, descanso entre ciclos e relaxar
+- Cor e som próprios em cada intervalo; tempos escolhidos em roletas
+- Botão + com Tabata, Rondas, Cronômetro e Personalizado
+- 34 modelos em 8 categorias, com busca
+- Player em tela cheia na cor do intervalo, com faixa "a seguir", rondas e ciclos restantes. Abre parado: editar timer, editar sons e ver intervalos antes de começar
+- Cronômetro com preparo e sinal a cada volta
+- 22 sons próprios com pré-escuta; volume geral, do som e da voz; voz em português com nome do intervalo, "faltam 10 segundos" e metade; contagem 3-2-1, tique-taque e vibração
+- Formatos 00:00, 0:00.0 e 00:00.00; cores suaves; flash da tela; abrir o último timer
+- Compartilhar timer por link (sem servidor) e importar
+- Diário com meta semanal, retomada de treino interrompido, backup em arquivo e uso offline
 
 ## Atalho no celular
 - **iPhone:** abra o link no Safari → Compartilhar → Adicionar à Tela de Início

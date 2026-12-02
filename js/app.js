@@ -1,6 +1,7 @@
-import { expand, total, locate, Clock, crossed, workOverlap, sanitize, fmt, uid, COLORS, MAX_STEPS } from './engine.js';
-import { store, SOUNDS } from './store.js';
-import { unlock, wake, play, speak, hush } from './audio.js';
+import { expand, total, locate, Clock, crossed, workOverlap, sanitize, fmt, fmtClock, short, ink, encode, decode, uid, COLORS, DEF, MAX_STEPS, PHASE_NAME } from './engine.js';
+import { CATEGORIES, blank } from './templates.js';
+import { store, FORMATS, DEFAULTS } from './store.js';
+import { unlock, wake, play, preview, speak, hush, GROUPS, SOUNDS } from './audio.js';
 
 // ---------- utilidades ----------
 const root = document.getElementById('app');
@@ -23,149 +24,299 @@ function h(tag, props = {}, ...kids) {
   return e;
 }
 const ICON = {
-  play: 'M7 4l13 8-13 8z', pause: 'M6 4h4v16H6zM14 4h4v16h-4z', next: 'M5 4l10 8-10 8zM17 4h3v16h-3z', prev: 'M19 4L9 12l10 8zM4 4h3v16H4z',
+  play: 'M7 4l13 8-13 8z', pause: 'M6 4h4v16H6zM14 4h4v16h-4z',
+  dprev: 'M18.4 7.4L17 6l-6 6 6 6 1.4-1.4L13.8 12zM12.4 7.4L11 6l-6 6 6 6 1.4-1.4L7.8 12z',
+  dnext: 'M5.6 7.4L7 6l6 6-6 6-1.4-1.4L10.2 12zM11.6 7.4L13 6l6 6-6 6-1.4-1.4L16.2 12z',
   plus: 'M11 4h2v7h7v2h-7v7h-2v-7H4v-2h7z', close: 'M6 4.6L12 10.6 18 4.6 19.4 6 13.4 12 19.4 18 18 19.4 12 13.4 6 19.4 4.6 18 10.6 12 4.6 6z',
   more: 'M5 10a2 2 0 100 4 2 2 0 000-4zM12 10a2 2 0 100 4 2 2 0 000-4zM19 10a2 2 0 100 4 2 2 0 000-4z',
-  up: 'M12 7l7 7-1.5 1.5L12 10l-5.500 5.500L5 14z', sound: 'M4 9v6h4l5 5V4L8 9zM15.500 8.500a5 5 0 010 7l1.400 1.400a7 7 0 000-9.800z', mute: 'M4 9v6h4l5 5V4L8 9zM16 9l5 5-1.400 1.400-5-5zM19.600 8.600L21 10l-5 5-1.400-1.400z',
+  check: 'M9 16.2L4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z', back: 'M15.4 7.4L14 6l-6 6 6 6 1.4-1.4L10.8 12z', chev: 'M8.6 16.6L13.2 12 8.6 7.4 10 6l6 6-6 6z',
+  up: 'M12 7l7 7-1.4 1.4L12 9.8l-5.6 5.6L5 14z',
+  search: 'M15.5 14h-.8l-.3-.3A6.5 6.5 0 109.5 16a6.5 6.5 0 004.2-1.6l.3.3v.8l5 5 1.5-1.5zm-6 0a4.5 4.5 0 110-9 4.5 4.5 0 010 9z',
+  sound: 'M4 9v6h4l5 5V4L8 9zm11.5-.5a5 5 0 010 7l1.4 1.4a7 7 0 000-9.8z', mute: 'M4 9v6h4l5 5V4L8 9zm12 0l5 5-1.4 1.4-5-5zm3.6-.4L21 10l-5 5-1.4-1.4z',
+  sliders: 'M3 17v2h6v-2zM3 5v2h10V5zm10 16v-2h8v-2h-8v-2h-2v6zM7 9v2H3v2h4v2h2V9zm14 4v-2H11v2zm-6-4h2V7h4V5h-4V3h-2z',
   redo: 'M12 5V1L7 6l5 5V7a5 5 0 11-5 5H5a7 7 0 107-7z',
+  timer: 'M15 1H9v2h6zm-4 13h2V8h-2zm8-6.6l1.4-1.4-1.4-1.4L17.6 6A9 9 0 1019 7.4zM12 20a7 7 0 110-14 7 7 0 010 14z',
+  share: 'M18 16a3 3 0 00-2.1.8L8.9 12.7a3 3 0 000-1.4l7-4A3 3 0 1015 5a3 3 0 00.1.7l-7 4a3 3 0 100 4.6l7.1 4.1A3 3 0 1018 16z',
+  copy: 'M16 1H4a2 2 0 00-2 2v14h2V3h12zm3 4H8a2 2 0 00-2 2v14a2 2 0 002 2h11a2 2 0 002-2V7a2 2 0 00-2-2zm0 16H8V7h11z',
+  trash: 'M6 19a2 2 0 002 2h8a2 2 0 002-2V7H6zM19 4h-3.5l-1-1h-5l-1 1H5v2h14z',
+  edit: 'M3 17.2V21h3.8L17.8 9.9l-3.7-3.7zM20.7 7a1 1 0 000-1.4l-2.3-2.3a1 1 0 00-1.4 0l-1.8 1.8 3.7 3.7z',
+  import: 'M19 9h-4V3H9v6H5l7 7zM5 18v2h14v-2z', note: 'M12 3v10.6A4 4 0 1014 17V7h4V3z',
+  book: 'M18 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V4a2 2 0 00-2-2zM6 4h5v8l-2.5-1.5L6 12z',
+  bolt: 'M7 2v11h3v9l7-12h-4l4-8z', clock: 'M12 2a10 10 0 100 20 10 10 0 000-20zm1 10.6l3.5 2-1 1.7L11 13.5V6h2z',
+  loop: 'M12 4V1L8 5l4 4V6a6 6 0 016 6 6 6 0 01-.7 2.8l1.5 1.5A8 8 0 0012 4zm0 14a6 6 0 01-6-6 6 6 0 01.7-2.8L5.2 7.7A8 8 0 0012 20v3l4-4-4-4z',
+  flag: 'M14.4 6L14 4H5v17h2v-7h5.6l.4 2h7V6z',
+  snow: 'M11 2h2v4.2l2.6-2.6 1.4 1.4L13 9v2h2l4-4 1.4 1.4-2.6 2.6H22v2h-4.2l2.6 2.6L19 17l-4-4h-2v2l4 4-1.4 1.4-2.6-2.6V22h-2v-4.2l-2.6 2.6L7 19l4-4v-2H9l-4 4-1.4-1.4L6.2 13H2v-2h4.2L3.6 8.4 5 7l4 4h2V9L7 5l1.4-1.4L11 6.2z',
 };
 function icon(n) {
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-  s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); p.setAttribute('d', ICON[n]); s.append(p); return s;
+  s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); p.setAttribute('d', ICON[n]); p.setAttribute('fill-rule', 'evenodd'); s.append(p); return s;
 }
 const ib = (n, label, onclick, cls = '') => h('button', { class: 'ib ' + cls, 'aria-label': label, onclick }, icon(n));
-function show(...kids) { put(root, kids); root.scrollTop = 0; scrollTo(0, 0); }
+function show(...kids) { put(root, kids); scrollTo(0, 0); }
 let toastT;
 function toast(msg) {
   const t = document.getElementById('toast'); t.textContent = msg; t.classList.add('on');
   clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2600);
 }
 const warn = ok => { if (!ok) toast('Sem espaço para salvar neste aparelho'); return ok; };
+const norm = s => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+const p2 = v => String(v).padStart(2, '0');
+const isMine = w => !!store.workout(w.id);
 
-function openSheet(title, ...body) {
-  put(sheet, h('div', { class: 'sheet-in' }, h('header', {}, h('h2', {}, title), ib('close', 'Fechar', () => sheet.close())), body));
+function openSheet(title, body, extra = null) {
+  put(sheet, h('div', { class: 'sheet-in' }, h('header', {}, ib('close', 'Fechar', () => sheet.close()), h('h2', {}, title), extra ?? h('span', { class: 'ib' })), body));
   if (!sheet.open) sheet.showModal();
 }
 sheet.addEventListener('click', e => { if (e.target === sheet) sheet.close(); });
 function confirmSheet(title, text, label, fn) {
-  openSheet(title, h('p', {}, text), h('button', { class: 'btn danger', onclick: () => { sheet.close(); fn(); } }, label));
+  openSheet(title, [h('p', {}, text), h('button', { class: 'btn danger', onclick: () => { sheet.close(); fn(); } }, label)]);
 }
-function timeSheet(title, sec, min, done) {
-  let v = sec;
-  const m = h('input', { type: 'number', inputmode: 'numeric', min: '0', max: '599', 'aria-label': 'Minutos' });
-  const s = h('input', { type: 'number', inputmode: 'numeric', min: '0', max: '59', 'aria-label': 'Segundos' });
-  const paint = () => { m.value = Math.floor(v / 60); s.value = String(v % 60).padStart(2, '0'); };
-  const set = n => { v = Math.min(35999, Math.max(0, n)); paint(); };
-  const readIn = () => { v = Math.min(35999, Math.max(0, (parseInt(m.value, 10) || 0) * 60 + (parseInt(s.value, 10) || 0))); };
-  [m, s].forEach(i => { i.addEventListener('input', readIn); i.addEventListener('blur', paint); i.addEventListener('focus', () => i.select()); });
-  paint();
-  openSheet(title, h('div', { class: 'timein' }, m, h('span', {}, ':'), s),
-    h('div', { class: 'chips' }, [-15, -5, -1, 1, 5, 15].map(d => h('button', { onclick: () => { readIn(); set(v + d); } }, (d > 0 ? '+' : '−') + Math.abs(d)))),
-    h('div', { class: 'chips' }, [10, 20, 30, 45, 60, 90, 180].map(d => h('button', { onclick: () => set(d) }, fmt(d)))),
-    h('button', { class: 'btn', onclick: () => { readIn(); sheet.close(); done(Math.max(min, v)); } }, 'Definir'));
+function menuSheet(title, items) {
+  openSheet(title, h('div', { class: 'menu' }, items.filter(Boolean).map(([label, ic, fn, danger]) =>
+    h('button', { class: 'menu-i' + (danger ? ' danger' : ''), onclick: () => { sheet.close(); fn(); } }, icon(ic), label))));
 }
+/** Barra de topo das telas cheias: [esquerda] título [direita]. */
+const bar = (left, title, right) => h('header', { class: 'bar' }, left ?? h('span', { class: 'ib' }), h('h1', {}, title), right ?? h('span', { class: 'ib' }));
+const okBtn = (fn, label = 'Salvar') => h('button', { class: 'ib ok', 'aria-label': label, onclick: fn }, icon('check'));
+function toggle(name, hint, on, set) {
+  return h('label', { class: 'row tog' }, h('div', { class: 'row-l' }, h('b', {}, name), hint && h('small', {}, hint)),
+    h('input', { type: 'checkbox', checked: on, onchange: e => set(e.target.checked) }));
+}
+const navRow = (ic, name, value, onclick, hint) => h('button', { class: 'row nav', onclick },
+  ic && h('span', { class: 'r-ic' }, icon(ic)), h('div', { class: 'row-l' }, h('b', {}, name), hint && h('small', {}, hint)), value != null && h('span', { class: 'row-v' }, value), icon('chev'));
+
+/** Roleta (rolagem com encaixe). Teclado: setas para cima e para baixo. */
+function wheel(values, value, label, onChange, txt = v => p2(v)) {
+  const IH = 52;
+  let idx = Math.max(0, values.indexOf(value));
+  const el = h('div', { class: 'wheel', tabindex: '0', role: 'spinbutton', 'aria-label': label, 'aria-valuemin': String(values[0]), 'aria-valuemax': String(values[values.length - 1]) },
+    values.map((v, i) => h('div', { class: 'w-item', onclick: () => to(i, true) }, txt(v))));
+  const sync = () => {
+    el.setAttribute('aria-valuenow', String(values[idx])); el.setAttribute('aria-valuetext', txt(values[idx]));
+    el.querySelector('.on')?.classList.remove('on'); el.children[idx].classList.add('on');
+  };
+  const set = i => { idx = Math.max(0, Math.min(values.length - 1, i)); sync(); onChange(values[idx]); };
+  const to = (i, smooth) => { set(i); el.scrollTo({ top: idx * IH, behavior: smooth ? 'smooth' : 'auto' }); };
+  let tm;
+  el.addEventListener('scroll', () => { clearTimeout(tm); tm = setTimeout(() => { if (!el.isConnected) return; const i = Math.round(el.scrollTop / IH); if (i !== idx) set(i); }, 90); });
+  el.addEventListener('keydown', e => {
+    const d = { ArrowUp: -1, ArrowDown: 1, PageUp: -10, PageDown: 10 }[e.key];
+    if (d) { e.preventDefault(); to(idx + d, false); }
+  });
+  sync();
+  requestAnimationFrame(() => { el.scrollTop = idx * IH; });
+  return el;
+}
+const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
 
 // ---------- navegação ----------
-let tab = 'treinos';
-const VIEWS = { treinos: viewList, cronometro: viewStopwatch, diario: viewHistory, ajustes: viewSettings };
-function go(t) {
+let tab = 'timers';
+const VIEWS = { timers: viewTimers, modelos: viewModels, ajustes: viewSettings };
+function go(t = tab) {
   tab = t; document.body.className = '';
   [...tabs.children].forEach(b => (b.dataset.t === t ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
   VIEWS[t]();
 }
 [...tabs.children].forEach(b => b.addEventListener('click', () => go(b.dataset.t)));
+const full = () => { document.body.className = 'full'; };
 
-// ---------- treinos ----------
-function summary(w) {
-  const reps = w.rounds.map(r => r.repeats).join('+'), n = w.rounds.length;
-  return [n > 1 ? `${n} rounds` : `${reps} ${w.rounds[0].repeats > 1 ? 'repetições' : 'repetição'}`, w.cycles > 1 && `${w.cycles} ciclos`].filter(Boolean).join(' · ');
+// ---------- listas ----------
+function card(w, open, items) {
+  const t = h('span', { class: 'card-time' }, w.mode === 'stopwatch' ? icon('timer') : fmt(total(expand(w))));
+  return h('li', { class: 'card', vars: { '--c': w.color } },
+    h('button', { class: 'card-main', onclick: open, 'aria-label': `Abrir ${w.name}` },
+      h('span', { class: 'card-top' }, t, h('span', { class: 'card-name' }, w.name)), w.desc && h('span', { class: 'card-sub' }, w.desc)),
+    ib('more', `Opções de ${w.name}`, () => menuSheet(w.name, items), 'card-more'));
 }
-/** Miniatura do treino: cada passo com largura proporcional ao tempo. */
-function strip(w) {
-  const s = expand(w), big = s.length > 120;
-  return h('div', { class: 'strip', 'aria-hidden': 'true' }, (big ? s.slice(0, 120) : s).map(x => h('i', { class: 't-' + x.type, vars: { '--w': String(x.seconds) } })));
+function searchHead(title, query, set) {
+  const head = h('header', { class: 'bar' });
+  const paint = open => {
+    if (open) {
+      const inp = h('input', { type: 'search', class: 'search', placeholder: 'Pesquisar', value: query(), 'aria-label': 'Pesquisar', oninput: e => set(e.target.value) });
+      put(head, h('span', { class: 'search-w' }, icon('search'), inp), ib('close', 'Fechar pesquisa', () => { set(''); paint(false); }));
+      inp.focus();
+    } else put(head, h('span', { class: 'ib' }), h('h1', {}, title), ib('search', 'Pesquisar', () => paint(true)));
+  };
+  paint(!!query());
+  return head;
 }
-let install = null;
-addEventListener('beforeinstallprompt', e => { e.preventDefault(); install = e; if (tab === 'treinos' && !session && !document.body.className) viewList(); });
-const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+async function share(w) {
+  const url = location.origin + location.pathname + '#t=' + encode(w);
+  try {
+    if (navigator.share) { await navigator.share({ title: w.name, text: `Timer “${w.name}” no Ritmo`, url }); return; }
+  } catch (e) { if (e.name === 'AbortError') return; }
+  try { await navigator.clipboard.writeText(url); toast('Link copiado'); }
+  catch { openSheet('Compartilhar', [h('p', {}, 'Copie o link:'), h('textarea', { class: 'code', readOnly: true, rows: 4, onfocus: e => e.target.select() }, url)]); }
+}
+const copyOf = (w, name = w.name) => sanitize({ ...structuredClone(w), id: uid(), name });
 
-function viewList() {
-  const ws = store.workouts(), act = store.active();
-  show(h('header', { class: 'top' }, h('h1', {}, 'Ritmo'), h('button', { class: 'btn small', onclick: () => viewEdit(null) }, icon('plus'), 'Novo treino')),
-    act && h('section', { class: 'resume' }, h('div', {}, h('b', {}, 'Treino interrompido'), h('span', {}, `${act.workout.name} · faltam ${fmt(Math.max(0, total(expand(act.workout)) - act.pos))}`)),
-      h('button', { class: 'btn small', onclick: () => startSession(act.workout, act) }, 'Continuar'),
-      ib('close', 'Descartar', () => { store.saveActive(null); viewList(); })),
-    install && h('button', { class: 'btn ghost', onclick: async () => { const p = install; install = null; await p.prompt(); viewList(); } }, 'Instalar no celular'),
-    ws.length ? h('ul', { class: 'cards' }, ws.map(w => {
-      const s = expand(w);
-      return h('li', { class: 'card', vars: { '--c': w.color } },
-        h('button', { class: 'card-main', onclick: () => startSession(w), 'aria-label': `Iniciar ${w.name}` },
-          h('span', { class: 'card-name' }, w.name), h('span', { class: 'card-time' }, fmt(total(s))), h('span', { class: 'card-sub' }, summary(w)), strip(w)),
-        ib('more', `Opções de ${w.name}`, () => menu(w), 'card-more'));
-    })) : h('div', { class: 'empty' }, h('p', {}, 'Nenhum treino salvo. Crie um do zero ou traga os modelos de volta.'),
-      h('button', { class: 'btn ghost', onclick: () => { warn(store.restorePresets()); viewList(); } }, 'Restaurar modelos')));
+let timersQuery = '';
+function viewTimers() {
+  const ws = store.workouts(), act = store.active(), list = h('ul', { class: 'cards' });
+  const paint = () => {
+    const f = norm(timersQuery), items = ws.filter(w => !f || norm(w.name + ' ' + w.desc).includes(f));
+    put(list, items.length ? items.map(w => card(w, () => openPlayer(w), [
+      ['Editar', 'edit', () => viewEdit(w)],
+      ['Compartilhar', 'share', () => share(w)],
+      ['Duplicar', 'copy', () => { warn(store.saveWorkout(copyOf(w, (w.name + ' cópia').slice(0, 40)))); viewTimers(); }],
+      ['Excluir', 'trash', () => confirmSheet('Excluir timer?', `“${w.name}” sai da sua lista. O diário não muda.`, 'Excluir', () => { warn(store.removeWorkout(w.id)); viewTimers(); }), true],
+    ])) : h('li', { class: 'empty' }, ws.length ? 'Nada encontrado.' : 'Nenhum timer. Toque em + para criar ou veja os Modelos.'));
+  };
+  show(searchHead('Meus timers', () => timersQuery, v => { timersQuery = v; paint(); }),
+    act && h('section', { class: 'resume' }, h('div', {}, h('b', {}, 'Treino interrompido'),
+      h('span', {}, act.workout.name + (act.workout.mode === 'stopwatch' ? '' : ` · faltam ${fmt(Math.max(0, total(expand(act.workout)) - act.pos))}`))),
+    h('button', { class: 'btn small', onclick: () => openPlayer(act.workout, act) }, 'Continuar'),
+    ib('close', 'Descartar treino interrompido', () => { store.saveActive(null); viewTimers(); })),
+    list, h('button', { class: 'fab', 'aria-label': 'Novo timer', onclick: newSheet }, icon('plus')));
+  paint();
 }
-function menu(w) {
-  const act = (label, fn, cls = 'ghost') => h('button', { class: 'btn ' + cls, onclick: () => { sheet.close(); fn(); } }, label);
-  openSheet(w.name, act('Iniciar', () => startSession(w), ''), act('Editar', () => viewEdit(w)),
-    act('Duplicar', () => { warn(store.saveWorkout(sanitize({ ...w, id: uid(), name: (w.name + ' cópia').slice(0, 40) }))); viewList(); }),
-    act('Excluir', () => confirmSheet('Excluir treino?', `“${w.name}” sai da sua lista. O diário não muda.`, 'Excluir', () => { warn(store.removeWorkout(w.id)); viewList(); }), 'danger'));
+function newSheet() {
+  const opt = (ic, name, hint, fn) => h('button', { class: 'opt', onclick: () => { sheet.close(); fn(); } },
+    h('span', { class: 'opt-l' }, h('b', {}, icon(ic), name), h('small', {}, hint)), icon('plus'));
+  openSheet('Novo timer', h('div', { class: 'opts' },
+    opt('timer', 'Tabata', '20 s de exercício, 10 s de pausa', () => viewEdit(blank('tabata'), { isNew: true })),
+    opt('loop', 'Rondas', 'Blocos repetidos de exercício e pausa', () => viewEdit(blank('rondas'), { isNew: true })),
+    opt('clock', 'Cronômetro', 'Contagem crescente, sinal a cada volta', () => viewEdit(blank('crono'), { isNew: true })),
+    opt('plus', 'Personalizado', 'Monte os seus intervalos', () => viewEdit(blank('custom'), { isNew: true }))),
+  ib('import', 'Importar timer', importSheet));
+}
+function importSheet() {
+  const inp = h('textarea', { class: 'code', rows: 3, placeholder: 'Cole aqui o link do timer', 'aria-label': 'Link do timer' });
+  const add = () => {
+    const w = decode(inp.value);
+    if (!w) return toast('Link inválido');
+    sheet.close(); addShared(w);
+  };
+  openSheet('Importar timer', [h('p', { class: 'hint' }, 'Cole o link que alguém compartilhou com você.'), inp,
+    navigator.clipboard?.readText && h('button', { class: 'btn ghost', onclick: async () => { try { inp.value = await navigator.clipboard.readText(); } catch { toast('Sem acesso à área de transferência'); } } }, 'Colar'),
+    h('button', { class: 'btn', onclick: add }, 'Importar')]);
+}
+function addShared(w) {
+  if (warn(store.saveWorkout(w))) { toast(`“${w.name}” adicionado aos seus timers`); go('timers'); }
+}
+
+let modelsQuery = '';
+function viewModels() {
+  const body = h('div', { class: 'cats' });
+  const paint = () => {
+    const f = norm(modelsQuery);
+    const cats = CATEGORIES.map(([c, ts]) => [c, ts.filter(w => !f || norm(c + ' ' + w.name + ' ' + w.desc).includes(f))]).filter(([, ts]) => ts.length);
+    put(body, cats.length ? cats.map(([c, ts]) => h('section', {}, h('h3', {}, c), h('ul', { class: 'cards' }, ts.map(w => card(w, () => openPlayer(w), [
+      ['Adicionar aos meus timers', 'plus', () => { if (warn(store.saveWorkout(copyOf(w)))) toast(`“${w.name}” está nos seus timers`); }],
+      ['Editar e salvar', 'edit', () => viewEdit(w, { isNew: true })],
+      ['Compartilhar', 'share', () => share(w)],
+    ]))))) : h('p', { class: 'empty' }, 'Nada encontrado.'));
+  };
+  show(searchHead('Modelos', () => modelsQuery, v => { modelsQuery = v; paint(); }), body);
+  paint();
 }
 
 // ---------- editor ----------
-function viewEdit(orig) {
-  document.body.className = 'full';
-  const w = sanitize(structuredClone(orig ?? { name: 'Meu treino', color: COLORS[Math.floor(Math.random() * COLORS.length)] }));
-  const before = JSON.stringify(w);
-  const leave = () => { if (JSON.stringify(w) !== before) confirmSheet('Descartar alterações?', 'O que você mudou não será salvo.', 'Descartar', () => go('treinos')); else go('treinos'); };
-  const sum = h('span', { class: 'ed-total' }), body = h('div', { class: 'ed' });
-
-  const stepper = (v, min, max, set, label) => {
-    const out = h('output', {}, String(v));
-    const ch = d => { v = Math.min(max, Math.max(min, v + d)); out.textContent = v; set(v); tot(); };
-    return h('div', { class: 'stepper' }, h('button', { 'aria-label': `Menos ${label}`, onclick: () => ch(-1) }, '−'), out, h('button', { 'aria-label': `Mais ${label}`, onclick: () => ch(1) }, '+'));
-  };
-  const row = (type, name, hint, ctl) => h('div', { class: 'row t-' + type }, h('div', { class: 'row-l' }, h('b', {}, name), hint && h('small', {}, hint)), ctl);
-  const timeBtn = (title, v, min, set) => h('button', { class: 'timebtn', 'aria-label': `${title}: ${fmt(v)}`, onclick: () => timeSheet(title, v, min, n => { set(n); paint(); }) }, fmt(v));
-  const tot = () => { const s = expand(w); sum.textContent = fmt(total(s)); sum.classList.toggle('bad', s.length >= MAX_STEPS); return s; };
-  const move = (a, i, d) => { const j = i + d; if (j < 0 || j >= a.length) return; [a[i], a[j]] = [a[j], a[i]]; paint(); };
+const newIv = kind => (kind === 'work' ? { kind, name: 'Exercício', seconds: 30, color: DEF.work, sound: '' } : { kind, name: 'Descansar', seconds: 15, color: DEF.rest, sound: '' });
+function viewEdit(orig, { isNew = false, done = w => openPlayer(w), cancel = () => go() } = {}) {
+  full();
+  const w = sanitize(structuredClone(orig));
+  if (isNew || !isMine(orig)) { w.id = uid(); isNew = true; }
+  const before = JSON.stringify(w), sw = w.mode === 'stopwatch';
+  let palette = false;
+  const sum = h('small', { class: 'ed-total' }), body = h('div', { class: 'ed' });
+  const page = h('div', {}, bar(ib('close', 'Cancelar', () => leave()), h('span', {}, isNew ? (sw ? 'Novo cronômetro' : 'Novo timer') : 'Editar timer', sum), okBtn(() => save())), body);
+  function leave() {
+    if (JSON.stringify(w) !== before) confirmSheet('Descartar alterações?', 'O que você mudou não será salvo.', 'Descartar', cancel); else cancel();
+  }
+  function save() {
+    if (!sw && tot().length >= MAX_STEPS) return toast('Timer longo demais. Reduza rondas ou ciclos.');
+    const x = sanitize(w);
+    if (warn(store.saveWorkout(x))) { toast('Timer salvo'); done(x); }
+  }
+  const tot = () => { const s = expand(w); sum.textContent = sw ? '' : fmt(total(s)); return s; };
+  let y = 0;
+  const sub = fn => { y = scrollY; fn(() => { full(); show(page); paint(); scrollTo(0, y); }); };
+  // linha de um campo; vazio = tracejado com +
+  const field = (ic, color, name, hint, value, onclick) => h('button', { class: 'row nav' + (value == null ? ' dashed' : ''), onclick, vars: { '--t': color }, 'aria-label': value == null ? `Adicionar ${name.toLowerCase()}` : `${name}: ${value}` },
+    h('span', { class: 'r-ic' }, icon(ic)), h('div', { class: 'row-l' }, h('b', {}, name), hint && h('small', {}, hint)),
+    value == null ? icon('plus') : [h('span', { class: 'row-v' }, value), icon('chev')]);
+  const ivRow = (iv, r, ii) => h('button', { class: 'row nav iv', vars: { '--t': iv.color }, 'aria-label': `${iv.name}: ${short(iv.seconds)}`, onclick: () => sub(back => ivPage({
+    title: 'Editar intervalo', it: iv, min: 1, kind: true, back,
+    onDelete: r.intervals.length > 1 ? () => { r.intervals.splice(ii, 1); } : null,
+  })) }, h('i', { class: 'dot' }), h('div', { class: 'row-l' }, h('b', {}, iv.name)), h('span', { class: 'row-v' }, short(iv.seconds)), icon('chev'));
+  const phaseField = (type, ic, name, hint, key) => field(ic, w.phase[type].color, name, hint, w[key] ? short(w[key]) : null, () => sub(back => ivPage({
+    title: name, it: { ...w.phase[type], seconds: w[key] || (type === 'prepare' ? 10 : 60) }, min: 1, back,
+    save: o => { w[key] = o.seconds; w.phase[type] = { color: o.color, sound: o.sound }; },
+    onDelete: w[key] ? () => { w[key] = 0; } : null,
+  })));
 
   function paint() {
-    const y = scrollY;
     put(body,
-      h('label', { class: 'field' }, 'Nome', h('input', { value: w.name, maxLength: 40, oninput: e => { w.name = e.target.value; } })),
-      h('div', { class: 'colors', role: 'group', 'aria-label': 'Cor' }, COLORS.map((c, i) => h('button', { vars: { '--c': c }, 'aria-label': `Cor ${i + 1}`, 'aria-pressed': String(c === w.color), onclick: () => { w.color = c; paint(); } }))),
-      row('prepare', 'Preparar', 'Contagem antes de começar', timeBtn('Preparar', w.prepare, 0, n => { w.prepare = n; })),
-      w.rounds.map((r, ri) => h('section', { class: 'round' },
-        h('header', {}, h('h3', {}, w.rounds.length > 1 ? `Round ${ri + 1}` : 'Intervalos'),
-          w.rounds.length > 1 && [ib('up', 'Subir round', () => move(w.rounds, ri, -1)), ib('close', 'Remover round', () => { w.rounds.splice(ri, 1); paint(); })]),
-        r.intervals.map((iv, ii) => h('div', { class: 'row t-' + iv.kind },
-          h('button', { class: 'kind', 'aria-label': `Tipo: ${iv.kind === 'work' ? 'exercício' : 'descanso'}. Trocar`, onclick: () => {
-            const def = { work: 'Exercício', rest: 'Descanso' }, was = iv.kind; iv.kind = was === 'work' ? 'rest' : 'work';
-            if (iv.name === def[was]) iv.name = def[iv.kind]; paint(); } }, iv.kind === 'work' ? 'EX' : 'DE'),
-          h('input', { class: 'ivname', value: iv.name, maxLength: 30, 'aria-label': 'Nome do intervalo', oninput: e => { iv.name = e.target.value; } }),
-          timeBtn(iv.name, iv.seconds, 1, n => { iv.seconds = n; }),
-          r.intervals.length > 1 && [ib('up', 'Subir', () => move(r.intervals, ii, -1), 'mini'), ib('close', 'Remover', () => { r.intervals.splice(ii, 1); paint(); }, 'mini')])),
-        r.intervals.length < 20 && h('button', { class: 'link', onclick: () => {
-          const last = r.intervals[r.intervals.length - 1].kind, work = last === 'rest';
-          r.intervals.push({ kind: work ? 'work' : 'rest', name: work ? 'Exercício' : 'Descanso', seconds: work ? 30 : 15 }); paint(); } }, '+ Adicionar intervalo'),
-        row('reps', 'Repetições', 'Deste round', stepper(r.repeats, 1, 99, n => { r.repeats = n; }, 'repetições')))),
-      w.rounds.length < 20 && h('button', { class: 'btn ghost', onclick: () => { w.rounds.push(structuredClone(w.rounds[w.rounds.length - 1])); paint(); } }, icon('plus'), 'Adicionar round'),
-      row('cycles', 'Ciclos', 'Repete todos os rounds', stepper(w.cycles, 1, 99, n => { const was = w.cycles; w.cycles = n; if ((was === 1) !== (n === 1)) paint(); }, 'ciclos')),
-      w.cycles > 1 && row('cycleRest', 'Descanso entre ciclos', 'Recuperação', timeBtn('Descanso entre ciclos', w.cycleRest, 0, n => { w.cycleRest = n; })),
-      row('cooldown', 'Volta à calma', 'No fim do treino', timeBtn('Volta à calma', w.cooldown, 0, n => { w.cooldown = n; })),
-      toggle('Pular o último descanso', 'Termina direto no exercício', w.skipLastRest, v => { w.skipLastRest = v; tot(); }));
-    tot(); scrollTo(0, y);
+      h('label', { class: 'lbl', for: 'ed-name' }, 'Nome'),
+      h('div', { class: 'name-row' }, h('input', { id: 'ed-name', value: w.name, maxLength: 40, oninput: e => { w.name = e.target.value; } }),
+        h('button', { class: 'cdot', vars: { '--c': w.color }, 'aria-label': 'Cor do timer', 'aria-expanded': String(palette), onclick: () => { palette = !palette; paint(); } })),
+      palette && h('div', { class: 'colors', role: 'group', 'aria-label': 'Cor do timer' }, COLORS.map((c, i) => h('button', { vars: { '--c': c }, 'aria-label': `Cor ${i + 1}`, 'aria-pressed': String(c === w.color), onclick: () => { w.color = c; palette = false; paint(); } }))),
+      h('input', { class: 'desc', value: w.desc, maxLength: 80, placeholder: 'Descrição breve…', 'aria-label': 'Descrição', oninput: e => { w.desc = e.target.value; } }),
+      phaseField('prepare', 'bolt', 'Preparar', 'Contagem antes de começar', 'prepare'),
+      sw ? field('flag', DEF.lap, 'Tempo de volta', 'Sinal sonoro a cada volta', w.lap ? short(w.lap) : null, () => sub(back => ivPage({
+        title: 'Tempo de volta', it: { seconds: w.lap || 60 }, min: 1, back, save: o => { w.lap = o.seconds; }, onDelete: w.lap ? () => { w.lap = 0; } : null })))
+        : [
+          w.rounds.map((r, ri) => h('section', { class: 'serie' },
+            h('header', {}, h('small', {}, `Série ${ri + 1}`), ib('more', `Opções da série ${ri + 1}`, () => menuSheet(`Série ${ri + 1}`, [
+              w.rounds.length < 20 && ['Duplicar série', 'copy', () => { w.rounds.splice(ri + 1, 0, structuredClone(r)); paint(); }],
+              ri > 0 && ['Mover para cima', 'up', () => { [w.rounds[ri - 1], w.rounds[ri]] = [w.rounds[ri], w.rounds[ri - 1]]; paint(); }],
+              w.rounds.length > 1 && ['Excluir série', 'trash', () => { w.rounds.splice(ri, 1); paint(); }, true],
+            ]), 'mini')),
+            r.intervals.map((iv, ii) => ivRow(iv, r, ii)),
+            r.intervals.length < 20 && h('button', { class: 'link', onclick: () => {
+              r.intervals.push(newIv(r.intervals[r.intervals.length - 1].kind === 'rest' ? 'work' : 'rest')); paint(); } }, icon('plus'), 'Adicionar intervalo à série'),
+            field('loop', DEF.cooldown, 'Rondas', 'Uma ronda são todos os intervalos desta série', String(r.repeats), () => sub(back => numberPage('Rondas', r.repeats, 1, 99, n => { r.repeats = n; }, null, back))))),
+          w.rounds.length < 20 && h('button', { class: 'row add', onclick: () => { w.rounds.push({ intervals: [newIv('work'), newIv('rest')], repeats: 1 }); paint(); } }, icon('plus'), 'Adicionar série'),
+          field('redo', DEF.prepare, 'Ciclos', 'Repete todas as séries', w.cycles > 1 ? String(w.cycles) : null, () => sub(back => numberPage('Ciclos', Math.max(2, w.cycles), 1, 99, n => { w.cycles = n; }, w.cycles > 1 ? () => { w.cycles = 1; } : null, back))),
+          w.cycles > 1 && phaseField('cycleRest', 'clock', 'Descanso entre ciclos', 'Pausa entre um ciclo e outro', 'cycleRest'),
+          phaseField('cooldown', 'snow', 'Relaxar', 'Descanso no final', 'cooldown'),
+          toggle('Pular o último descanso', 'Termina direto no último exercício', w.skipLastRest, v => { w.skipLastRest = v; tot(); }),
+        ]);
+    tot();
   }
-  show(h('header', { class: 'top sticky' }, ib('close', 'Cancelar', leave), h('div', { class: 'ed-head' }, h('b', {}, orig ? 'Editar treino' : 'Novo treino'), sum),
-    h('button', { class: 'btn small', onclick: () => {
-      if (tot().length >= MAX_STEPS) return toast('Treino longo demais. Reduza repetições ou ciclos.');
-      if (warn(store.saveWorkout(sanitize(w)))) { toast('Treino salvo'); go('treinos'); } } }, 'Salvar')), body);
-  paint();
+  show(page); paint();
 }
-function toggle(name, hint, on, set) {
-  return h('label', { class: 'row tog' }, h('div', { class: 'row-l' }, h('b', {}, name), hint && h('small', {}, hint)),
-    h('input', { type: 'checkbox', checked: on, onchange: e => set(e.target.checked) }));
+
+/** Tela de um intervalo: nome, tipo, som, cor e tempo em roletas. */
+function ivPage({ title, it, min = 0, kind = false, back, save, onDelete }) {
+  const o = { name: it.name, kind: it.kind, color: it.color, sound: it.sound ?? '', seconds: it.seconds };
+  const hasLook = it.color !== undefined;
+  const page = h('div', { class: 'ivpage' });
+  const apply = () => { o.seconds = Math.max(min, o.seconds); if (save) save(o); else Object.assign(it, o); };
+  const paint = () => {
+    put(page, bar(ib('close', 'Cancelar', back), title, okBtn(() => { apply(); back(); }, 'Confirmar')),
+      h('div', { class: 'ed' },
+        o.name !== undefined && [h('label', { class: 'lbl', for: 'iv-name' }, 'Nome'),
+          h('input', { id: 'iv-name', value: o.name, maxLength: 30, oninput: e => { o.name = e.target.value.trim() || (o.kind === 'rest' ? 'Descansar' : 'Exercício'); } })],
+        kind && h('div', { class: 'seg', role: 'group', 'aria-label': 'Tipo' }, [['work', 'Exercício'], ['rest', 'Descanso']].map(([k, l]) =>
+          h('button', { 'aria-pressed': String(o.kind === k), onclick: () => { o.kind = k; paint(); } }, l))),
+        hasLook && [navRow('note', 'Som', o.sound === 'none' ? 'Sem som' : SOUNDS[o.sound] ?? 'Padrão', () => soundPage(o.sound, true, s => { o.sound = s; }, () => { full(); show(page); paint(); })),
+          h('div', { class: 'colors', role: 'group', 'aria-label': 'Cor' }, COLORS.map((c, i) => h('button', { vars: { '--c': c }, 'aria-label': `Cor ${i + 1}`, 'aria-pressed': String(c === o.color), onclick: () => { o.color = c; paint(); } })))]),
+      h('div', { class: 'wheels' },
+        wheel(range(0, 599), Math.floor(o.seconds / 60), 'Minutos', v => { o.seconds = v * 60 + o.seconds % 60; }), h('span', { class: 'w-u' }, 'min'),
+        wheel(range(0, 59), o.seconds % 60, 'Segundos', v => { o.seconds = Math.floor(o.seconds / 60) * 60 + v; }), h('span', { class: 'w-u' }, 'seg')),
+      onDelete && h('button', { class: 'link danger', onclick: () => { onDelete(); back(); } }, icon('trash'), 'Excluir'));
+  };
+  full(); show(page); paint();
+}
+function numberPage(title, value, min, max, save, onDelete, back) {
+  let v = value;
+  full();
+  show(bar(ib('close', 'Cancelar', back), title, okBtn(() => { save(v); back(); }, 'Confirmar')),
+    h('div', { class: 'wheels one' }, wheel(range(min, max), value, title, n => { v = n; }, String)),
+    onDelete && h('button', { class: 'link danger', onclick: () => { onDelete(); back(); } }, icon('trash'), 'Remover'));
+}
+function soundPage(current, allowDefault, pick, back) {
+  const st = store.settings();
+  let cur = current;
+  const page = h('div', {});
+  const row = (key, label) => h('button', { class: 'row snd', 'aria-pressed': String(cur === key), onclick: () => { cur = key; if (SOUNDS[key]) preview(key, st); paint(); } },
+    h('span', { class: 'r-ic' }, icon(SOUNDS[key] ? 'play' : key === 'none' ? 'mute' : 'note')), h('b', {}, label), cur === key && icon('check'));
+  const paint = () => put(page, bar(ib('close', 'Cancelar', back), 'Som', okBtn(() => { pick(cur); back(); }, 'Escolher')),
+    h('div', { class: 'ed' }, allowDefault && row('', `Padrão (${SOUNDS[st.defaultSound]})`), row('none', 'Sem som'),
+      GROUPS.map(([g, list]) => [h('h3', {}, g), Object.entries(list).map(([k, l]) => row(k, l))])));
+  full(); show(page); paint();
 }
 
 // ---------- player ----------
@@ -176,78 +327,128 @@ async function keepAwake(on) {
     if ('wakeLock' in navigator && !lock && document.visibilityState === 'visible') {
       const l = await navigator.wakeLock.request('screen');
       l.addEventListener('release', () => { if (lock === l) lock = null; });
-      if (!session?.clock.running && !sw.clock.running) return void l.release();
+      if (!session?.clock.running) return void l.release();
       lock = l;
     }
   } catch { /* sem suporte ou bateria baixa: o timer segue normal */ }
 }
+const soften = c => '#' + [1, 3, 5].map(i => Math.round(parseInt(c.slice(i, i + 2), 16) * 0.62 + 0x6a * 0.38).toString(16).padStart(2, '0')).join('');
 
-function startSession(w, from = null) {
-  const st = store.settings(); unlock(st);
-  const steps = expand(w);
-  if (!steps.length) return toast('Este treino não tem tempo definido');
+function openPlayer(w, from = null, origin = tab) {
+  const st = store.settings();
+  const steps = expand(w), T = total(steps), sw = w.mode === 'stopwatch';
+  if (!steps.length) return toast('Este timer não tem tempo definido');
+  if (isMine(w) && st.lastId !== w.id) { st.lastId = w.id; store.saveSettings(st); }
   document.body.className = 'full playing';
   document.getElementById('toast').classList.remove('on');
-  const $ = {};
-  const ref = (n, e) => ($[n] = e);
-  const view = h('main', { class: 'player' },
-    h('div', { class: 'p-top' }, ib('close', 'Sair do treino', () => quit()), h('div', { class: 'p-title' }, h('b', {}, w.name), ref('left', h('span'))), ref('mute', ib('sound', 'Som', () => {
-      st.sound = !st.sound; warn(store.saveSettings(st)); if (!st.sound) hush(); paintMute(); }))),
-    ref('stage', h('section', { class: 'stage' }, ref('fill', h('div', { class: 'fill' })), ref('flash', h('div', { class: 'flash' })),
-      ref('name', h('h2', { 'aria-live': 'polite' })), ref('time', h('div', { class: 'time', role: 'timer' })), ref('round', h('div', { class: 'p-round' })))),
-    ref('next', h('div', { class: 'upnext' })),
-    h('div', { class: 'p-ctl' },
-      h('div', { class: 'count' }, ref('reps', h('b')), h('small', {}, 'repetições')),
-      ib('prev', 'Voltar intervalo', () => jump(-1)), ref('play', h('button', { class: 'playbtn', onclick: () => flip() })), ib('next', 'Avançar intervalo', () => jump(1)),
-      h('div', { class: 'count' }, ref('cyc', h('b')), h('small', {}, 'ciclos'))),
-    h('div', { class: 'p-bar', 'aria-hidden': 'true' }, ref('bar', h('i'))));
-  const s = session = { w, steps, st, clock: new Clock(), last: 0, idx: -2, elapsed: from?.elapsed ?? 0, work: from?.work ?? 0, saved: 0, raf: 0, timer: 0 };
-  if (from) { s.clock.seek(Math.min(from.pos, total(steps) - 0.01)); s.last = s.clock.pos(); }
+  const col = c => (st.soft ? soften(c) : c);
+  const $ = {}, ref = (n, e) => ($[n] = e);
+  const view = h('main', { class: 'player' + (sw ? ' is-sw' : '') },
+    h('header', { class: 'p-top' },
+      ref('x', h('button', { class: 'p-x', 'aria-label': 'Sair do treino', onclick: () => quit() }, icon('close'))),
+      h('div', { class: 'p-prog', 'aria-hidden': 'true' }, ref('prog', h('i'))),
+      h('div', { class: 'p-tot' }, ref('tot', h('b')), h('small', {}, w.name))),
+    h('section', { class: 'p-face' }, ref('flash', h('div', { class: 'flash' })),
+      h('div', { class: 'p-tools' }, ref('edit', h('button', { class: 'p-link stop-only', onclick: () => editOrReset() })),
+        h('button', { class: 'p-link stop-only', onclick: () => editSounds() }, 'Editar sons'),
+        ref('mute', ib('sound', 'Silenciar', () => { s.muted = !s.muted; if (s.muted) hush(); paintMute(); }))),
+      h('div', { class: 'p-mid' }, ref('name', h('h2', { 'aria-live': 'polite' })), ref('time', h('div', { class: 'time', role: 'timer' }))),
+      h('div', { class: 'p-nav' }, ib('dprev', 'Intervalo anterior', () => jump(-1)),
+        h('button', { class: 'p-link stop-only', onclick: () => showIntervals() }, 'Ver intervalos'),
+        ib('dnext', 'Próximo intervalo', () => jump(1)))),
+    h('div', { class: 'p-next' }, h('small', {}, 'A seguir'), ref('nextName', h('b'))),
+    h('footer', { class: 'p-bot' },
+      h('div', { class: 'count c-reps' }, h('small', {}, sw ? 'Voltas' : 'Rondas restantes'), ref('reps', h('b'))),
+      ref('play', h('button', { class: 'playbtn', onclick: () => flip() })),
+      h('div', { class: 'count c-cyc' }, h('small', {}, sw ? '' : 'Ciclos restantes'), ref('cyc', h('b')))));
+  const s = session = { clock: new Clock(), last: 0, idx: -2, lapK: -1, elapsed: from?.elapsed ?? 0, work: from?.work ?? 0, saved: 0, raf: 0, timer: 0, muted: false, done: false };
+  if (from) { s.clock.seek(Math.min(from.pos, T - 0.01)); s.last = s.clock.pos(); }
+  const started = () => s.elapsed > 0 || s.clock.pos() > 0;
+  const cue = name => { if (!s.muted) play(name, st); };
+  const say = t => { if (!s.muted) speak(t, st); };
 
-  const paintMute = () => $.mute.replaceChildren(icon(st.sound ? 'sound' : 'mute'));
-  const paintPlay = () => { $.play.replaceChildren(icon(s.clock.running ? 'pause' : 'play')); $.play.setAttribute('aria-label', s.clock.running ? 'Pausar' : 'Retomar'); view.classList.toggle('paused', !s.clock.running); };
-  const persist = () => store.saveActive({ workout: w, pos: s.clock.pos(), elapsed: s.elapsed, work: s.work });
+  const paintMute = () => { $.mute.replaceChildren(icon(s.muted ? 'mute' : 'sound')); $.mute.setAttribute('aria-label', s.muted ? 'Ligar som' : 'Silenciar'); };
+  const paintPlay = () => {
+    const r = s.clock.running;
+    $.play.replaceChildren(icon(r ? 'pause' : 'play')); $.play.setAttribute('aria-label', r ? 'Pausar' : started() ? 'Continuar' : 'Começar');
+    view.classList.toggle('running', r);
+    $.edit.replaceChildren(...(started() ? [icon('redo'), 'Reiniciar'] : [icon('sliders'), 'Editar timer']));
+  };
+  const persist = () => { if (started() && !s.done) store.saveActive({ workout: w, pos: s.clock.pos(), elapsed: s.elapsed, work: s.work }); };
+  const setColors = (c, a, b) => { view.style.setProperty(a, col(c)); view.style.setProperty(b, ink(col(c))); };
 
+  function announce(i) {
+    const x = steps[i], n = steps[i + 1];
+    const snd = x.sound === 'none' ? null : x.sound || (x.type === 'prepare' ? null : st.defaultSound);
+    if (snd && st.intervalSound) cue(snd);
+    if (st.sayName) say(x.type === 'prepare' ? `Prepare-se${n && n.type !== 'lap' ? '. ' + n.name : ''}` : x.type === 'lap' ? 'Valendo' : x.name);
+    if (st.vibrate) navigator.vibrate?.(x.type === 'work' ? [200, 80, 200] : 200);
+    if (st.flash) { $.flash.classList.remove('on'); void $.flash.offsetWidth; $.flash.classList.add('on'); }
+  }
   function enter(i, quiet) {
     const x = steps[i], n = steps[i + 1];
-    s.idx = i;
-    view.dataset.type = x.type; $.name.textContent = x.name;
-    $.round.textContent = x.rounds > 1 ? `Round ${x.round} de ${x.rounds}` : '';
-    $.next.replaceChildren(h('small', {}, 'A seguir'), h('b', {}, n ? n.name : 'Fim'), h('span', {}, n ? fmt(n.seconds) : ''));
-    $.next.className = 'upnext ' + (n ? 't-' + n.type : '');
-    $.reps.textContent = x.repsLeft; $.cyc.textContent = x.cyclesLeft;
-    if (quiet) return;
-    if (x.type !== 'prepare') play(x.type === 'work' ? st.workSound : st.restSound, st);
-    speak(x.type === 'prepare' ? `Prepare-se. ${n ? n.name : ''}` : x.name, st);
-    if (st.vibrate) navigator.vibrate?.(x.type === 'work' ? [200, 80, 200] : 200);
-    if (st.flash && x.type !== 'prepare') { $.flash.classList.remove('on'); void $.flash.offsetWidth; $.flash.classList.add('on'); }
+    s.idx = i; s.lapK = -1;
+    setColors(x.color, '--ph', '--phi');
+    view.dataset.type = x.type;
+    $.name.textContent = x.name;
+    if (x.type !== 'lap') {
+      setColors(n ? n.color : '#2a2a2a', '--nx', '--nxi');
+      $.nextName.textContent = n ? n.name : 'Fim';
+      $.reps.textContent = sw ? '0' : x.repsLeft; $.cyc.textContent = x.cyclesLeft;
+    }
+    if (!quiet) announce(i);
   }
   function frame() {
     const pos = s.clock.pos(), gap = pos - s.last;
-    if (s.clock.running) { const to = Math.min(pos, total(steps)); s.elapsed += Math.max(0, to - s.last); s.work += workOverlap(steps, s.last, to); }
+    if (s.clock.running) { const to = Math.min(pos, T); s.elapsed += Math.max(0, to - s.last); s.work += workOverlap(steps, s.last, to); }
     const i = locate(steps, pos);
-    if (i < 0) return finish(true);
-    const x = steps[i], rem = x.end - pos, whole = Math.ceil(rem);
-    const changed = i !== s.idx;
-    if (changed) enter(i, !s.clock.running);
+    if (i < 0) return finish();
+    const x = steps[i];
+    if (i !== s.idx) enter(i, !s.clock.running);
     else if (s.clock.running && gap > 0 && gap < 1.5) {
-      for (const n of crossed(x.end - s.last, rem)) {
-        if (n >= 1 && n <= 3 && st.countdown) play('conta', st);
-        else if (n >= 1 && st.tick) play('tique', st);
-        if (st.half && x.type === 'work' && x.seconds >= 20 && n === Math.floor(x.seconds / 2)) speak('Metade', st);
+      if (x.type === 'lap') {
+        const k = x.lap ? Math.floor((pos - x.start) / x.lap) : 0;
+        if (x.lap && k > Math.floor((s.last - x.start) / x.lap)) {
+          if (st.intervalSound) cue(st.defaultSound);
+          if (st.sayName) say(`Volta ${k}`);
+          if (st.vibrate) navigator.vibrate?.(200);
+          if (st.flash) { $.flash.classList.remove('on'); void $.flash.offsetWidth; $.flash.classList.add('on'); }
+        }
+      } else {
+        for (const n of crossed(x.end - s.last, x.end - pos)) {
+          if (n >= 1 && n <= 3 && st.countdown) cue('conta');
+          else if (n >= 1 && st.tick) cue('tique');
+          if (st.ten && n === 10 && x.seconds >= 20) say('Faltam 10 segundos');
+          else if (st.half && x.type === 'work' && x.seconds >= 20 && n === Math.floor(x.seconds / 2)) say('Metade');
+        }
       }
     }
     s.last = pos;
-    const txt = fmt(whole);
-    if ($.time.textContent !== txt) { $.time.textContent = txt; $.time.classList.toggle('long', txt.length > 5); }
-    $.left.textContent = 'faltam ' + fmt(Math.ceil(total(steps) - pos));
-    $.fill.style.transform = `scaleY(${Math.max(0, rem / x.seconds)})`;
-    $.bar.style.transform = `scaleX(${pos / total(steps)})`;
+    const up = x.type === 'lap', txt = fmtClock(up ? pos - x.start : x.end - pos, st.format, up);
+    if ($.time.textContent !== txt) {
+      $.time.textContent = txt;
+      const sep = (txt.match(/[:.]/g) || []).length;
+      $.time.style.setProperty('--n', String(txt.length - sep + 0.4 * sep));
+    }
+    $.tot.textContent = sw ? fmt(Math.max(0, pos - (steps[0].type === 'prepare' ? steps[0].end : 0))) : fmt(Math.ceil(T - pos - 1e-9));
+    let p = pos / T;
+    if (up) {
+      const k = x.lap ? Math.floor((pos - x.start) / x.lap) : 0;
+      p = x.lap ? ((pos - x.start) % x.lap) / x.lap : 0;
+      if (k !== s.lapK) {
+        s.lapK = k; $.name.textContent = x.lap ? `Volta ${k + 1}` : 'Cronômetro'; $.reps.textContent = k;
+        setColors(x.color, '--nx', '--nxi');
+        $.nextName.textContent = x.lap ? `Volta ${k + 2}` : 'Sem limite';
+      }
+    }
+    $.prog.style.transform = `scaleX(${Math.min(1, p)})`;
     if (s.clock.running && Date.now() - s.saved > 2000) { s.saved = Date.now(); persist(); }
   }
   function loop() { if (session !== s) return; frame(); if (session === s && s.clock.running) s.raf = requestAnimationFrame(loop); }
   function run() {
-    unlock(st); s.last = s.clock.pos(); s.clock.start(); keepAwake(true); paintPlay();
+    unlock(st);
+    if (s.clock.pos() === 0 && s.idx >= 0) announce(s.idx);
+    s.last = s.clock.pos(); s.clock.start(); keepAwake(true); paintPlay();
     // o intervalo mantém bipes em abas sem foco, onde o requestAnimationFrame para
     clearInterval(s.timer); s.timer = setInterval(() => { if (session === s && document.hidden) frame(); }, 250);
     cancelAnimationFrame(s.raf); loop();
@@ -258,70 +459,109 @@ function startSession(w, from = null) {
     frame(); if (session !== s) return;
     const pos = s.clock.pos(), x = steps[s.idx];
     let t = s.idx + d;
-    if (d < 0 && pos - x.start > 2) t = s.idx;
-    if (t >= steps.length) return finish(true);
-    t = Math.max(0, t); s.clock.seek(steps[t].start); s.last = steps[t].start; s.idx = -2; frame();
+    if (d < 0 && pos - x.start > 2 && x.type !== 'lap') t = s.idx;
+    if (t >= steps.length) { if (!sw) finish(); return; }
+    t = Math.max(0, t); s.clock.seek(steps[t].start); s.last = steps[t].start; s.idx = -2; frame(); paintPlay();
   }
-  function stop() { cancelAnimationFrame(s.raf); clearInterval(s.timer); session = null; keepAwake(false); hush(); store.saveActive(null); document.removeEventListener('keydown', keys); }
-  function record(done) { return s.elapsed >= 5 ? warn(store.addHistory({ id: uid(), date: Date.now(), name: w.name, color: w.color, elapsed: Math.round(s.elapsed), work: Math.round(s.work), done })) : false; }
-  function finish(done) {
-    const saved = record(done); stop();
-    if (done) { play('fim', st); if (st.vibrate) navigator.vibrate?.([300, 100, 300, 100, 600]); speak('Treino concluído', st); }
-    document.body.className = 'full';
-    show(h('main', { class: 'done' }, h('h1', {}, done ? 'Treino concluído' : 'Treino encerrado'), h('p', {}, w.name),
-      h('dl', {}, h('div', {}, h('dt', {}, 'Tempo ativo'), h('dd', {}, fmt(s.elapsed))), h('div', {}, h('dt', {}, 'Em exercício'), h('dd', {}, fmt(s.work)))),
-      h('small', {}, saved ? 'Guardado no diário.' : 'Curto demais para o diário.'),
-      h('button', { class: 'btn', onclick: () => startSession(w) }, icon('redo'), 'Repetir'), h('button', { class: 'btn ghost', onclick: () => go('treinos') }, 'Voltar aos treinos')));
+  function leave() { cancelAnimationFrame(s.raf); clearInterval(s.timer); if (session === s) session = null; keepAwake(false); hush(); document.removeEventListener('keydown', keys); }
+  function record(done) {
+    return s.elapsed >= 5 ? warn(store.addHistory({ id: uid(), date: Date.now(), name: w.name, color: w.color, elapsed: Math.round(s.elapsed), work: Math.round(s.work), done })) : false;
+  }
+  function finish() {
+    if (s.done) return; s.done = true;
+    const saved = record(true); leave(); store.saveActive(null);
+    cue('fim'); if (st.vibrate) navigator.vibrate?.([300, 100, 300, 100, 600]); say('Treino concluído');
+    full();
+    const c = col(w.color);
+    show(h('main', { class: 'done', vars: { '--ph': c, '--phi': ink(c) } },
+      h('div', { class: 'done-mid' }, h('h1', {}, 'Treino concluído!'), h('div', { class: 'time', vars: { '--n': '4.8' } }, fmt(s.elapsed)),
+        h('p', {}, `${w.name} · em exercício ${fmt(s.work)}`), h('small', {}, saved ? 'Guardado no diário' : 'Curto demais para o diário')),
+      h('div', { class: 'done-bot' }, h('button', { class: 'd-rep', onclick: () => openPlayer(w, null, origin) }, icon('redo'), 'Repetir'),
+        h('button', { class: 'd-ok', onclick: () => go(origin) }, icon('check'), 'Concluído'))));
   }
   function quit() {
-    if (s.clock.running) halt(); if (session !== s) return;
-    openSheet('Encerrar treino?', h('button', { class: 'btn', onclick: () => { sheet.close(); run(); } }, 'Continuar treinando'),
-      h('button', { class: 'btn ghost', onclick: () => { sheet.close(); s.clock.seek(0); s.last = 0; s.idx = -2; s.elapsed = 0; s.work = 0; run(); } }, 'Recomeçar do início'),
-      h('button', { class: 'btn danger', onclick: () => { sheet.close(); if (s.elapsed >= 5) finish(false); else { stop(); go('treinos'); } } }, 'Encerrar'));
+    if (s.clock.running) halt();
+    if (session !== s) return;
+    // treino de verdade que foi interrompido entra no diário como parcial
+    if (s.elapsed >= 30 && record(false)) toast('Guardado no diário como parcial');
+    leave(); store.saveActive(null); go(origin);
+  }
+  function editOrReset() {
+    if (started()) {
+      store.saveActive(null);
+      s.clock = new Clock(); s.last = 0; s.idx = -2; s.elapsed = 0; s.work = 0; frame(); paintPlay(); return;
+    }
+    leave();
+    viewEdit(w, { done: nw => openPlayer(nw, null, origin), cancel: () => openPlayer(w, null, origin) });
+  }
+  function editSounds() {
+    const snap = started() ? { pos: s.clock.pos(), elapsed: s.elapsed, work: s.work } : null;
+    leave(); viewSounds(() => openPlayer(w, snap, origin));
+  }
+  function showIntervals() {
+    const x = steps[Math.max(0, s.idx)];
+    const row = (on, color, name, value) => h('div', { class: 'row vi' + (on ? ' on' : ''), vars: { '--t': col(color) } }, h('i', { class: 'dot' }), h('b', {}, name), h('span', { class: 'row-v' }, value));
+    openSheet('Intervalos', [h('div', { class: 'vlist' },
+      w.prepare > 0 && row(x.type === 'prepare', w.phase.prepare.color, 'Preparar', short(w.prepare)),
+      sw ? row(x.type === 'lap', DEF.lap, 'Tempo de volta', w.lap ? short(w.lap) : '—')
+        : [w.rounds.map((r, ri) => [h('small', { class: 'vh' }, `Série ${ri + 1}`),
+          r.intervals.map((iv, ii) => row(x.ri === ri && x.ii === ii, iv.color, iv.name, short(iv.seconds))),
+          row(false, DEF.cooldown, 'Rondas', String(r.repeats))]),
+        w.cycles > 1 && row(false, DEF.prepare, 'Ciclos', String(w.cycles)),
+        w.cycles > 1 && w.cycleRest > 0 && row(x.type === 'cycleRest', w.phase.cycleRest.color, PHASE_NAME.cycleRest, short(w.cycleRest)),
+        w.cooldown > 0 && row(x.type === 'cooldown', w.phase.cooldown.color, PHASE_NAME.cooldown, short(w.cooldown))]),
+    !started() && h('button', { class: 'btn ghost', onclick: () => { sheet.close(); editOrReset(); } }, icon('sliders'), 'Editar timer')]);
   }
   function keys(e) {
-    if (sheet.open) return;
+    if (sheet.open || e.target.closest?.('input,textarea')) return;
     if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) flip(); }
-    else if (e.code === 'ArrowRight') jump(1); else if (e.code === 'ArrowLeft') jump(-1); else if (e.code === 'Escape') quit();
+    else if (e.code === 'ArrowRight') jump(1); else if (e.code === 'ArrowLeft') jump(-1); else if (e.code === 'Escape' && !s.clock.running) quit();
   }
   document.addEventListener('keydown', keys);
   s.resync = () => { if (s.clock.running) { keepAwake(true); wake(); cancelAnimationFrame(s.raf); loop(); } };
   s.persist = persist;
-  show(view); paintMute();
-  if (from) { paintPlay(); frame(); } else run();
+  show(view); paintMute(); frame(); paintPlay();
 }
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) session?.persist();
-  else { session?.resync(); if (sw.clock.running) keepAwake(true); }
+  else session?.resync();
 });
 addEventListener('pagehide', () => session?.persist());
 
-// ---------- cronômetro ----------
-const sw = { clock: new Clock(), laps: [], raf: 0 };
-function viewStopwatch() {
-  const time = h('div', { class: 'sw-time', role: 'timer' }), list = h('ol', { class: 'laps' }), main = h('button', { class: 'btn' }), side = h('button', { class: 'btn ghost' });
-  const f = v => fmt(v) + '.' + Math.floor(v % 1 * 10);
-  const tickf = () => { time.textContent = f(sw.clock.pos()); if (sw.clock.running && time.isConnected) sw.raf = requestAnimationFrame(tickf); };
-  const paint = () => {
-    main.textContent = sw.clock.running ? 'Pausar' : sw.clock.pos() ? 'Retomar' : 'Iniciar'; side.textContent = sw.clock.running ? 'Volta' : 'Zerar'; side.disabled = !sw.clock.pos() && !sw.clock.running;
-    list.replaceChildren(...sw.laps.map((l, i) => h('li', {}, h('span', {}, `Volta ${i + 1}`), h('b', {}, f(l - (sw.laps[i - 1] ?? 0))), h('span', {}, f(l)))).reverse());
-  };
-  main.onclick = () => { if (sw.clock.running) { sw.clock.pause(); keepAwake(false); } else { const st = store.settings(); unlock(st); sw.clock.start(); keepAwake(true); } cancelAnimationFrame(sw.raf); tickf(); paint(); };
-  side.onclick = () => { if (sw.clock.running) { sw.laps.push(sw.clock.pos()); play('conta', store.settings()); } else { sw.clock = new Clock(); sw.laps = []; } tickf(); paint(); };
-  show(h('header', { class: 'top' }, h('h1', {}, 'Cronômetro')), h('div', { class: 'sw' }, time, h('div', { class: 'two' }, side, main), list));
-  cancelAnimationFrame(sw.raf); tickf(); paint();
+// ---------- sons ----------
+function viewSounds(back = () => go('ajustes')) {
+  const st = store.settings(), save = () => warn(store.saveSettings(st));
+  const page = h('div', {});
+  const tog = (k, n, t) => toggle(n, t, st[k], v => { st[k] = v; save(); if (k === 'voice') paint(); });
+  const slider = (k, n, test) => h('label', { class: 'row' }, h('b', {}, n), h('input', { type: 'range', min: '0', max: '100', value: String(st[k]), onchange: e => { st[k] = +e.target.value; save(); test(); } }));
+  const paint = () => put(page, bar(ib('back', 'Voltar', back), 'Sons'), h('div', { class: 'ed' },
+    slider('volume', 'Volume geral', () => preview(st.defaultSound, st)),
+    h('h3', {}, 'Som do intervalo'),
+    tog('intervalSound', 'Som na troca de intervalo'),
+    navRow('note', 'Som padrão', SOUNDS[st.defaultSound], () => soundPage(st.defaultSound, false, k => { st.defaultSound = SOUNDS[k] ? k : DEFAULTS.defaultSound; save(); }, () => { full(); show(page); paint(); })),
+    slider('soundVolume', 'Volume do som', () => preview(st.defaultSound, st)),
+    tog('countdown', 'Contagem 3, 2, 1', 'Bipes nos últimos 3 segundos'), tog('tick', 'Tique-taque', 'Um tique a cada segundo'),
+    h('h3', {}, 'Voz'),
+    tog('voice', 'Avisos de voz', 'Usa a voz do aparelho'),
+    st.voice && [tog('sayName', 'Nome do intervalo'), tog('ten', 'Faltam 10 segundos', 'Em intervalos de 20 s ou mais'), tog('half', 'Metade', 'Na metade de cada exercício'),
+      slider('voiceVolume', 'Volume da voz', () => { unlock(st); speak('Exercício', st); })],
+    h('h3', {}, 'Outros'),
+    tog('vibrate', 'Vibrar', 'Só funciona no Android'),
+    tog('mixMusic', 'Tocar junto com a música', 'Desligado: no iPhone, soa mesmo no modo silencioso'),
+    h('button', { class: 'link danger', onclick: () => { for (const k of ['volume', 'defaultSound', 'intervalSound', 'soundVolume', 'voice', 'countdown', 'ten', 'half', 'sayName', 'voiceVolume', 'tick', 'vibrate', 'mixMusic']) st[k] = DEFAULTS[k]; save(); paint(); toast('Sons padrão restaurados'); } }, icon('redo'), 'Restaurar sons padrão')));
+  full(); show(page); paint();
 }
 
 // ---------- diário ----------
-const DAY = 864e5;
 function weekStart(d = new Date()) { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - (x.getDay() + 6) % 7); return x; }
 function viewHistory() {
+  full();
   const all = store.history(), ws = weekStart(), week = all.filter(e => e.date >= ws.getTime()), goal = store.settings().weeklyGoal;
   const sum = (a, k) => a.reduce((n, e) => n + e[k], 0);
   const days = [...'STQQSSD'].map((l, i) => { const d = new Date(ws); d.setDate(d.getDate() + i); const n = new Date(d); n.setDate(n.getDate() + 1); return { l, sec: sum(week.filter(e => e.date >= +d && e.date < +n), 'elapsed') }; });
   const max = Math.max(1, ...days.map(d => d.sec));
   const df = new Intl.DateTimeFormat('pt-BR', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-  show(h('header', { class: 'top' }, h('h1', {}, 'Diário')),
+  show(bar(ib('back', 'Voltar', () => go('ajustes')), 'Diário'),
     h('section', { class: 'week' }, h('div', { class: 'week-h' }, h('div', {}, h('b', {}, `${week.length} de ${goal}`), h('small', {}, 'treinos nesta semana')), h('div', {}, h('b', {}, fmt(sum(week, 'elapsed'))), h('small', {}, 'tempo ativo')), h('div', {}, h('b', {}, String(all.length)), h('small', {}, 'no total'))),
       h('div', { class: 'bars' }, days.map(d => h('div', { title: fmt(d.sec) }, h('i', { vars: { '--h': String(d.sec / max) } }), h('small', {}, d.l))))),
     all.length ? h('ul', { class: 'log' }, all.slice(0, 200).map(e => h('li', { vars: { '--c': e.color } }, h('div', {}, h('b', {}, e.name), h('small', {}, df.format(e.date) + (e.done ? '' : ' · parcial'))), h('span', {}, fmt(e.elapsed)),
@@ -330,31 +570,48 @@ function viewHistory() {
 }
 
 // ---------- ajustes ----------
+const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+let install = null;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); install = e; if (tab === 'ajustes' && !document.body.className) viewSettings(); });
 function viewSettings() {
   const st = store.settings(), save = () => warn(store.saveSettings(st));
   const tog = (k, n, t) => toggle(n, t, st[k], v => { st[k] = v; save(); });
-  const snd = (k, n) => h('label', { class: 'row' }, h('b', {}, n), h('select', { onchange: e => { st[k] = e.target.value; save(); unlock(st); play(st[k], st); } }, Object.entries(SOUNDS).map(([v, l]) => h('option', { value: v, selected: v === st[k] }, l))));
   const file = h('input', { type: 'file', accept: 'application/json,.json', hidden: true, onchange: async e => {
     const f = e.target.files[0]; e.target.value = ''; if (!f) return;
     try { if (f.size > 5e6) throw new Error('Arquivo grande demais.'); store.importAll(JSON.parse(await f.text())); toast('Backup importado'); viewSettings(); }
     catch (x) { toast(x instanceof SyntaxError ? 'O arquivo não pôde ser lido.' : x.message); } } });
-  show(h('header', { class: 'top' }, h('h1', {}, 'Ajustes')), h('div', { class: 'ed' },
-    h('h3', {}, 'Som'), tog('sound', 'Sons e voz'),
-    h('label', { class: 'row' }, h('b', {}, 'Volume'), h('input', { type: 'range', min: '0', max: '100', value: String(st.volume), onchange: e => { st.volume = +e.target.value; save(); unlock(st); play('conta', st); } })),
-    snd('workSound', 'Início do exercício'), snd('restSound', 'Início do descanso'),
-    tog('countdown', 'Contagem 3, 2, 1'), tog('tick', 'Tique a cada segundo'), tog('voice', 'Voz', 'Anuncia cada intervalo'), tog('half', 'Avisar metade', 'Só em exercícios de 20 s ou mais'),
-    tog('mixMusic', 'Tocar junto com a música', 'Desligado: no iPhone, soa mesmo no modo silencioso'),
-    h('h3', {}, 'Tela e toque'), tog('flash', 'Piscar na troca'), tog('vibrate', 'Vibrar', 'Só em Android'),
+  const week = store.history().filter(e => e.date >= weekStart().getTime()).length;
+  show(bar(null, 'Ajustes'), h('div', { class: 'ed' },
+    navRow('note', 'Sons', null, () => viewSounds()),
+    navRow('book', 'Diário de treinos', `${week} de ${st.weeklyGoal}`, viewHistory, 'Treinos desta semana'),
+    navRow('import', 'Importar timer', null, importSheet),
+    h('h3', {}, 'Tela'),
+    tog('flash', 'Flash da tela', 'Pisca na troca de intervalo'),
+    tog('soft', 'Cores suaves', 'Cores menos fortes no treino'),
+    tog('openLast', 'Abrir o último timer', 'Ao abrir o app'),
+    navRow('clock', 'Formato do tempo', st.format, () => menuSheet('Formato do tempo', FORMATS.map(f => [f === st.format ? `${f} (atual)` : f, 'clock', () => { st.format = f; save(); viewSettings(); }]))),
     h('label', { class: 'row' }, h('b', {}, 'Meta de treinos por semana'), h('input', { class: 'num', type: 'number', min: '1', max: '14', value: String(st.weeklyGoal), onchange: e => { st.weeklyGoal = Math.min(14, Math.max(1, parseInt(e.target.value, 10) || 3)); e.target.value = st.weeklyGoal; save(); } })),
     h('h3', {}, 'Dados'), h('p', { class: 'hint' }, 'Tudo fica só neste aparelho.'),
     h('button', { class: 'btn ghost', onclick: () => {
       const u = URL.createObjectURL(new Blob([JSON.stringify(store.exportAll(), null, 1)], { type: 'application/json' }));
       const a = h('a', { href: u, download: 'ritmo-backup.json' }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 5000); } }, 'Exportar backup'),
     h('button', { class: 'btn ghost', onclick: () => file.click() }, 'Importar backup'), file,
-    h('button', { class: 'btn ghost', onclick: () => { warn(store.restorePresets()); toast('Modelos restaurados'); } }, 'Restaurar modelos prontos'),
+    h('button', { class: 'btn ghost', onclick: () => { warn(store.restoreStarters()); toast('Timers iniciais restaurados'); } }, 'Restaurar timers iniciais'),
+    install && h('button', { class: 'btn', onclick: async () => { const p = install; install = null; await p.prompt(); viewSettings(); } }, 'Instalar no celular'),
     !standalone() && [h('h3', {}, 'Atalho no celular'), h('p', { class: 'hint' }, 'iPhone: abra no Safari, toque em Compartilhar e depois em Adicionar à Tela de Início.'), h('p', { class: 'hint' }, 'Android: no menu do Chrome, toque em Instalar app.')],
     h('p', { class: 'hint' }, 'Mantenha a tela acesa durante o treino. Com ela bloqueada, o tempo segue certo, mas os avisos podem parar.')));
 }
 
-go('treinos');
+// ---------- início ----------
+go('timers');
+const shared = /[#&]t=/.test(location.hash) && decode(location.hash);
+if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+if (shared) {
+  openSheet('Timer recebido', [h('p', {}, `Adicionar “${shared.name}” (${shared.mode === 'stopwatch' ? 'cronômetro' : fmt(total(expand(shared)))}) aos seus timers?`),
+    h('button', { class: 'btn', onclick: () => { sheet.close(); addShared(shared); } }, 'Adicionar'),
+    h('button', { class: 'btn ghost', onclick: () => { sheet.close(); openPlayer(shared); } }, 'Só abrir')]);
+} else {
+  const st = store.settings(), last = st.openLast && !store.active() && store.workout(st.lastId);
+  if (last) openPlayer(last);
+}
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(e => console.warn('Offline indisponível', e));

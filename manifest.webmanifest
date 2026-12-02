@@ -1,7 +1,7 @@
 {
   "name": "Ritmo — timer de treino", "short_name": "Ritmo", "lang": "pt-BR",
   "id": "./", "start_url": "./", "scope": "./", "display": "standalone", "orientation": "any",
-  "background_color": "#14182b", "theme_color": "#14182b",
+  "background_color": "#121212", "theme_color": "#121212",
   "icons": [
     { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
     { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },

@@ -6,7 +6,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'">
   <title>Ritmo</title>
   <meta name="description" content="Timer de treino: HIIT, Tabata, circuito, boxe e cronômetro.">
-  <meta name="theme-color" content="#14182b">
+  <meta name="theme-color" content="#121212">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Ritmo">
@@ -19,10 +19,9 @@
 <body>
   <div id="app"></div>
   <nav id="tabs" aria-label="Principal">
-    <button data-t="treinos">Treinos</button>
-    <button data-t="cronometro">Cronômetro</button>
-    <button data-t="diario">Diário</button>
-    <button data-t="ajustes">Ajustes</button>
+    <button data-t="timers"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 1H9v2h6zm-4 13h2V8h-2zm8-6.6l1.4-1.4-1.4-1.4L17.6 6A9 9 0 1019 7.4zM12 20a7 7 0 110-14 7 7 0 010 14z"/></svg></span>Meus timers</button>
+    <button data-t="modelos"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zm9 0h7v7h-7zM4 13h7v7H4zm9 0h7v7h-7z"/></svg></span>Modelos</button>
+    <button data-t="ajustes"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M19.4 13a7.5 7.5 0 000-2l2.1-1.6-2-3.5-2.5 1a7 7 0 00-1.7-1L14.9 3h-4l-.4 2.9a7 7 0 00-1.7 1l-2.5-1-2 3.5L6.4 11a7.5 7.5 0 000 2l-2.1 1.6 2 3.5 2.5-1a7 7 0 001.7 1l.4 2.9h4l.4-2.9a7 7 0 001.7-1l2.5 1 2-3.5zM12.9 15.5a3.5 3.5 0 110-7 3.5 3.5 0 010 7z"/></svg></span>Ajustes</button>
   </nav>
   <dialog id="sheet"></dialog>
   <div id="toast" role="status"></div>
