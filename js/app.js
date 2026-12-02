@@ -63,6 +63,8 @@ function toast(msg) {
 const warn = ok => { if (!ok) toast('Sem espaço para salvar neste aparelho'); return ok; };
 const norm = s => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 const p2 = v => String(v).padStart(2, '0');
+// mesma versão de sw.js; aparece em Ajustes
+const APP_VERSION = '5';
 // Temas: as cores guardadas são as da paleta base; cada tema as troca na hora de mostrar.
 const THEMES = {
   classico: { name: 'Clássico', hint: 'Amarelo, verde e vermelho', bar: '#1d1d1d', map: ['#feff3c', '#ff8d28', '#f13729', '#98ff45', '#0088ff', '#cb30e0'] },
@@ -619,7 +621,18 @@ function viewSettings() {
     h('button', { class: 'btn ghost', onclick: () => { warn(store.restoreStarters()); toast('Timers iniciais restaurados'); } }, 'Restaurar timers iniciais'),
     install && h('button', { class: 'btn', onclick: async () => { const p = install; install = null; await p.prompt(); viewSettings(); } }, 'Instalar no celular'),
     !standalone() && [h('h3', {}, 'Atalho no celular'), h('p', { class: 'hint' }, 'iPhone: abra no Safari, toque em Compartilhar e depois em Adicionar à Tela de Início.'), h('p', { class: 'hint' }, 'Android: no menu do Chrome, toque em Instalar app.')],
-    h('p', { class: 'hint' }, 'Mantenha a tela acesa durante o treino. Com ela bloqueada, o tempo segue certo, mas os avisos podem parar.')));
+    h('p', { class: 'hint' }, 'Mantenha a tela acesa durante o treino. Com ela bloqueada, o tempo segue certo, mas os avisos podem parar.'),
+    h('h3', {}, 'Sobre'),
+    h('div', { class: 'row' }, h('div', { class: 'row-l' }, h('b', {}, `Versão ${APP_VERSION}`), h('small', {}, 'Ritmo · timer de treino'))),
+    h('button', { class: 'btn ghost', onclick: checkUpdate }, icon('redo'), 'Procurar atualização')));
+}
+async function checkUpdate() {
+  const r = await navigator.serviceWorker?.getRegistration().catch(() => null);
+  if (!r) { location.reload(); return; }
+  toast('Procurando atualização…');
+  try { await r.update(); } catch { toast('Sem internet agora. Tente mais tarde.'); return; }
+  if (!r.installing && !r.waiting) toast(`Você já está na versão mais nova (${APP_VERSION})`);
+  // se houver versão nova, a página recarrega sozinha quando ela assumir (veja abaixo)
 }
 
 // ---------- início ----------
@@ -635,4 +648,14 @@ if (shared) {
   const st = store.settings(), last = st.openLast && !store.active() && store.workout(st.lastId);
   if (last) openPlayer(last);
 }
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(e => console.warn('Offline indisponível', e));
+if ('serviceWorker' in navigator) {
+  // versão nova assumiu: recarrega para usá-la, a menos que haja um treino rodando
+  const hadController = !!navigator.serviceWorker.controller;
+  let reloading = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController || reloading) return;
+    if (session?.clock.running) { toast('Versão nova pronta. Ela entra quando o treino terminar.'); return; }
+    reloading = true; location.reload();
+  });
+  navigator.serviceWorker.register('sw.js').catch(e => console.warn('Offline indisponível', e));
+}
