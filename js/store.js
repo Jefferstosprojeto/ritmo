@@ -14,7 +14,7 @@ export const DEFAULTS = {
   volume: 90, defaultSound: 'sino', intervalSound: true, soundVolume: 100,
   voice: true, countdown: true, ten: true, half: false, sayName: true, voiceVolume: 100,
   tick: false, vibrate: true, mixMusic: true,
-  flash: false, soft: false, openLast: false, format: '00:00', weeklyGoal: 3, lastId: '',
+  flash: false, soft: false, openLast: false, format: '00:00', weeklyGoal: 3, lastId: '', theme: 'classico',
 };
 
 const cleanSettings = s => {
@@ -24,6 +24,7 @@ const cleanSettings = s => {
   if (s?.workSound && SOUNDS[s.workSound] && !s.defaultSound) o.defaultSound = s.workSound;
   if (!SOUNDS[o.defaultSound]) o.defaultSound = DEFAULTS.defaultSound;
   if (!FORMATS.includes(o.format)) o.format = DEFAULTS.format;
+  if (!['classico', 'setubal'].includes(o.theme)) o.theme = DEFAULTS.theme;
   for (const k of ['volume', 'soundVolume', 'voiceVolume']) o[k] = Math.min(100, Math.max(0, Math.round(o[k])));
   o.weeklyGoal = Math.min(14, Math.max(1, Math.round(o.weeklyGoal)));
   o.lastId = String(o.lastId).slice(0, 40);

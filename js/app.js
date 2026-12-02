@@ -42,6 +42,8 @@ const ICON = {
   edit: 'M3 17.2V21h3.8L17.8 9.9l-3.7-3.7zM20.7 7a1 1 0 000-1.4l-2.3-2.3a1 1 0 00-1.4 0l-1.8 1.8 3.7 3.7z',
   import: 'M19 9h-4V3H9v6H5l7 7zM5 18v2h14v-2z', note: 'M12 3v10.6A4 4 0 1014 17V7h4V3z',
   book: 'M18 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V4a2 2 0 00-2-2zM6 4h5v8l-2.5-1.5L6 12z',
+  help: 'M12 2a10 10 0 100 20 10 10 0 000-20zm1 17h-2v-2h2zm2.1-7.7l-.9.9c-.7.8-1.2 1.4-1.2 2.8h-2v-.5c0-1.1.5-2.1 1.2-2.8l1.2-1.3a2 2 0 10-3.4-1.4H7a5 5 0 1110 0c0 .9-.4 1.7-.9 2.3z',
+  palette: 'M12 2a10 10 0 000 20 1.7 1.7 0 001.2-2.8 1.7 1.7 0 011.3-2.8h2A5.5 5.5 0 0022 11c0-5-4.5-9-10-9zM6.5 12a1.5 1.5 0 110-3 1.5 1.5 0 010 3zm3-4a1.5 1.5 0 110-3 1.5 1.5 0 010 3zm5 0a1.5 1.5 0 110-3 1.5 1.5 0 010 3zm3 4a1.5 1.5 0 110-3 1.5 1.5 0 010 3z',
   bolt: 'M7 2v11h3v9l7-12h-4l4-8z', clock: 'M12 2a10 10 0 100 20 10 10 0 000-20zm1 10.6l3.5 2-1 1.7L11 13.5V6h2z',
   loop: 'M12 4V1L8 5l4 4V6a6 6 0 016 6 6 6 0 01-.7 2.8l1.5 1.5A8 8 0 0012 4zm0 14a6 6 0 01-6-6 6 6 0 01.7-2.8L5.2 7.7A8 8 0 0012 20v3l4-4-4-4z',
   flag: 'M14.4 6L14 4H5v17h2v-7h5.6l.4 2h7V6z',
@@ -61,6 +63,20 @@ function toast(msg) {
 const warn = ok => { if (!ok) toast('Sem espaço para salvar neste aparelho'); return ok; };
 const norm = s => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 const p2 = v => String(v).padStart(2, '0');
+// Temas: as cores guardadas são as da paleta base; cada tema as troca na hora de mostrar.
+const THEMES = {
+  classico: { name: 'Clássico', hint: 'Amarelo, verde e vermelho', bar: '#1d1d1d', map: ['#feff3c', '#ff8d28', '#f13729', '#98ff45', '#0088ff', '#cb30e0'] },
+  setubal: { name: 'Verde e branco', hint: 'Cores do Vitória de Setúbal', bar: '#0f1712', map: ['#8fdca6', '#c8f0d6', '#ffffff', '#00843d', '#2f6f4a', '#141414'] },
+};
+let theme = THEMES.classico;
+function applyTheme(t) {
+  theme = THEMES[t] ?? THEMES.classico;
+  document.documentElement.dataset.theme = THEMES[t] ? t : 'classico';
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', theme.bar);
+}
+const tc = c => { const i = COLORS.indexOf(c); return i < 0 ? c : theme.map[i]; };
+// cor de texto sobre fundo escuro: cores quase pretas viram cinza-claro
+const seen = c => (parseInt(c.slice(1, 3), 16) + parseInt(c.slice(3, 5), 16) + parseInt(c.slice(5, 7), 16) < 120 ? '#d8d8d8' : c);
 const isMine = w => !!store.workout(w.id);
 
 function openSheet(title, body, extra = null) {
@@ -123,7 +139,7 @@ const full = () => { document.body.className = 'full'; };
 // ---------- listas ----------
 function card(w, open, items) {
   const t = h('span', { class: 'card-time' }, w.mode === 'stopwatch' ? icon('timer') : fmt(total(expand(w))));
-  return h('li', { class: 'card', vars: { '--c': w.color } },
+  return h('li', { class: 'card', vars: { '--c': tc(w.color), '--ct': seen(tc(w.color)) } },
     h('button', { class: 'card-main', onclick: open, 'aria-label': `Abrir ${w.name}` },
       h('span', { class: 'card-top' }, t, h('span', { class: 'card-name' }, w.name)), w.desc && h('span', { class: 'card-sub' }, w.desc)),
     ib('more', `Opções de ${w.name}`, () => menuSheet(w.name, items), 'card-more'));
@@ -233,10 +249,10 @@ function viewEdit(orig, { isNew = false, done = w => openPlayer(w), cancel = () 
   let y = 0;
   const sub = fn => { y = scrollY; fn(() => { full(); show(page); paint(); scrollTo(0, y); }); };
   // linha de um campo; vazio = tracejado com +
-  const field = (ic, color, name, hint, value, onclick) => h('button', { class: 'row nav' + (value == null ? ' dashed' : ''), onclick, vars: { '--t': color }, 'aria-label': value == null ? `Adicionar ${name.toLowerCase()}` : `${name}: ${value}` },
+  const field = (ic, color, name, hint, value, onclick) => h('button', { class: 'row nav' + (value == null ? ' dashed' : ''), onclick, vars: { '--t': tc(color) }, 'aria-label': value == null ? `Adicionar ${name.toLowerCase()}` : `${name}: ${value}` },
     h('span', { class: 'r-ic' }, icon(ic)), h('div', { class: 'row-l' }, h('b', {}, name), hint && h('small', {}, hint)),
     value == null ? icon('plus') : [h('span', { class: 'row-v' }, value), icon('chev')]);
-  const ivRow = (iv, r, ii) => h('button', { class: 'row nav iv', vars: { '--t': iv.color }, 'aria-label': `${iv.name}: ${short(iv.seconds)}`, onclick: () => sub(back => ivPage({
+  const ivRow = (iv, r, ii) => h('button', { class: 'row nav iv', vars: { '--t': tc(iv.color) }, 'aria-label': `${iv.name}: ${short(iv.seconds)}`, onclick: () => sub(back => ivPage({
     title: 'Editar intervalo', it: iv, min: 1, kind: true, back,
     onDelete: r.intervals.length > 1 ? () => { r.intervals.splice(ii, 1); } : null,
   })) }, h('i', { class: 'dot' }), h('div', { class: 'row-l' }, h('b', {}, iv.name)), h('span', { class: 'row-v' }, short(iv.seconds)), icon('chev'));
@@ -250,8 +266,8 @@ function viewEdit(orig, { isNew = false, done = w => openPlayer(w), cancel = () 
     put(body,
       h('label', { class: 'lbl', for: 'ed-name' }, 'Nome'),
       h('div', { class: 'name-row' }, h('input', { id: 'ed-name', value: w.name, maxLength: 40, oninput: e => { w.name = e.target.value; } }),
-        h('button', { class: 'cdot', vars: { '--c': w.color }, 'aria-label': 'Cor do timer', 'aria-expanded': String(palette), onclick: () => { palette = !palette; paint(); } })),
-      palette && h('div', { class: 'colors', role: 'group', 'aria-label': 'Cor do timer' }, COLORS.map((c, i) => h('button', { vars: { '--c': c }, 'aria-label': `Cor ${i + 1}`, 'aria-pressed': String(c === w.color), onclick: () => { w.color = c; palette = false; paint(); } }))),
+        h('button', { class: 'cdot', vars: { '--c': tc(w.color) }, 'aria-label': 'Cor do timer', 'aria-expanded': String(palette), onclick: () => { palette = !palette; paint(); } })),
+      palette && h('div', { class: 'colors', role: 'group', 'aria-label': 'Cor do timer' }, COLORS.map((c, i) => h('button', { vars: { '--c': tc(c) }, 'aria-label': `Cor ${i + 1}`, 'aria-pressed': String(c === w.color), onclick: () => { w.color = c; palette = false; paint(); } }))),
       h('input', { class: 'desc', value: w.desc, maxLength: 80, placeholder: 'Descrição breve…', 'aria-label': 'Descrição', oninput: e => { w.desc = e.target.value; } }),
       phaseField('prepare', 'bolt', 'Preparar', 'Contagem antes de começar', 'prepare'),
       sw ? field('flag', DEF.lap, 'Tempo de volta', 'Sinal sonoro a cada volta', w.lap ? short(w.lap) : null, () => sub(back => ivPage({
@@ -292,7 +308,7 @@ function ivPage({ title, it, min = 0, kind = false, back, save, onDelete }) {
         kind && h('div', { class: 'seg', role: 'group', 'aria-label': 'Tipo' }, [['work', 'Exercício'], ['rest', 'Descanso']].map(([k, l]) =>
           h('button', { 'aria-pressed': String(o.kind === k), onclick: () => { o.kind = k; paint(); } }, l))),
         hasLook && [navRow('note', 'Som', o.sound === 'none' ? 'Sem som' : SOUNDS[o.sound] ?? 'Padrão', () => soundPage(o.sound, true, s => { o.sound = s; }, () => { full(); show(page); paint(); })),
-          h('div', { class: 'colors', role: 'group', 'aria-label': 'Cor' }, COLORS.map((c, i) => h('button', { vars: { '--c': c }, 'aria-label': `Cor ${i + 1}`, 'aria-pressed': String(c === o.color), onclick: () => { o.color = c; paint(); } })))]),
+          h('div', { class: 'colors', role: 'group', 'aria-label': 'Cor' }, COLORS.map((c, i) => h('button', { vars: { '--c': tc(c) }, 'aria-label': `Cor ${i + 1}`, 'aria-pressed': String(c === o.color), onclick: () => { o.color = c; paint(); } })))]),
       h('div', { class: 'wheels' },
         wheel(range(0, 599), Math.floor(o.seconds / 60), 'Minutos', v => { o.seconds = v * 60 + o.seconds % 60; }), h('span', { class: 'w-u' }, 'min'),
         wheel(range(0, 59), o.seconds % 60, 'Segundos', v => { o.seconds = Math.floor(o.seconds / 60) * 60 + v; }), h('span', { class: 'w-u' }, 'seg')),
@@ -341,7 +357,7 @@ function openPlayer(w, from = null, origin = tab) {
   if (isMine(w) && st.lastId !== w.id) { st.lastId = w.id; store.saveSettings(st); }
   document.body.className = 'full playing';
   document.getElementById('toast').classList.remove('on');
-  const col = c => (st.soft ? soften(c) : c);
+  const col = c => (st.soft ? soften(tc(c)) : tc(c));
   const $ = {}, ref = (n, e) => ($[n] = e);
   const view = h('main', { class: 'player' + (sw ? ' is-sw' : '') },
     h('header', { class: 'p-top' },
@@ -564,7 +580,7 @@ function viewHistory() {
   show(bar(ib('back', 'Voltar', () => go('ajustes')), 'Diário'),
     h('section', { class: 'week' }, h('div', { class: 'week-h' }, h('div', {}, h('b', {}, `${week.length} de ${goal}`), h('small', {}, 'treinos nesta semana')), h('div', {}, h('b', {}, fmt(sum(week, 'elapsed'))), h('small', {}, 'tempo ativo')), h('div', {}, h('b', {}, String(all.length)), h('small', {}, 'no total'))),
       h('div', { class: 'bars' }, days.map(d => h('div', { title: fmt(d.sec) }, h('i', { vars: { '--h': String(d.sec / max) } }), h('small', {}, d.l))))),
-    all.length ? h('ul', { class: 'log' }, all.slice(0, 200).map(e => h('li', { vars: { '--c': e.color } }, h('div', {}, h('b', {}, e.name), h('small', {}, df.format(e.date) + (e.done ? '' : ' · parcial'))), h('span', {}, fmt(e.elapsed)),
+    all.length ? h('ul', { class: 'log' }, all.slice(0, 200).map(e => h('li', { vars: { '--c': tc(e.color) } }, h('div', {}, h('b', {}, e.name), h('small', {}, df.format(e.date) + (e.done ? '' : ' · parcial'))), h('span', {}, fmt(e.elapsed)),
       ib('close', 'Excluir registro', () => confirmSheet('Excluir registro?', `${e.name}, ${df.format(e.date)}`, 'Excluir', () => { warn(store.removeHistory(e.id)); viewHistory(); }), 'mini'))))
       : h('div', { class: 'empty' }, h('p', {}, 'Termine um treino e ele aparece aqui.')));
 }
@@ -583,6 +599,8 @@ function viewSettings() {
   const week = store.history().filter(e => e.date >= weekStart().getTime()).length;
   show(bar(null, 'Ajustes'), h('div', { class: 'ed' },
     navRow('note', 'Sons', null, () => viewSounds()),
+    h('a', { class: 'row nav', href: 'manual.html' }, h('span', { class: 'r-ic' }, icon('help')), h('div', { class: 'row-l' }, h('b', {}, 'Manual de uso'), h('small', {}, 'Como usar cada tela')), icon('chev')),
+    navRow('palette', 'Tema', theme.name, () => menuSheet('Tema', Object.entries(THEMES).map(([k, t]) => [t.name + (t === theme ? ' (atual)' : '') + ' · ' + t.hint, 'palette', () => { st.theme = k; save(); applyTheme(k); viewSettings(); }]))),
     navRow('book', 'Diário de treinos', `${week} de ${st.weeklyGoal}`, viewHistory, 'Treinos desta semana'),
     navRow('import', 'Importar timer', null, importSheet),
     h('h3', {}, 'Tela'),
@@ -603,6 +621,7 @@ function viewSettings() {
 }
 
 // ---------- início ----------
+applyTheme(store.settings().theme);
 go('timers');
 const shared = /[#&]t=/.test(location.hash) && decode(location.hash);
 if (location.hash) history.replaceState(null, '', location.pathname + location.search);

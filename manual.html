@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'">
+  <title>Manual do Ritmo</title>
+  <meta name="theme-color" content="#1d1d1d">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="css/style.css">
+  <script src="js/manual.js"></script>
+  <style>
+    .man { max-width: 680px; margin: 0 auto; padding: 0 max(16px, env(safe-area-inset-right)) calc(48px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); line-height: 1.55; }
+    .man .bar { margin-inline: -16px; }
+    .man .bar a { color: var(--ink); display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--panel2); justify-self: center; text-decoration: none; font-size: 1.3rem; }
+    .man h2 { font-size: 1.6rem; margin: 34px 0 8px; color: var(--accent); scroll-margin-top: 80px; }
+    .man h3 { font-size: 1.1rem; color: var(--ink); margin: 20px 0 4px; }
+    .man p, .man li { color: #dedede; } .man p { margin: 6px 0 10px; }
+    .man ul, .man ol { padding-left: 1.3em; margin: 6px 0 12px; } .man li { margin: 4px 0; }
+    .man b { color: var(--ink); }
+    .lead { font-size: 1.08rem; }
+    .toc { background: var(--panel); border-radius: 12px; padding: 12px 16px; columns: 2; column-gap: 20px; list-style: none; }
+    .toc li { break-inside: avoid; } .toc a { color: var(--ink); text-decoration: none; display: block; padding: 6px 0; font-weight: 600; }
+    .tip { background: var(--panel); border-left: 0; border-radius: 12px; padding: 12px 14px; margin: 12px 0; }
+    .tip b:first-child { color: var(--accent); }
+    kbd { font-family: var(--cond); text-transform: uppercase; background: var(--panel2); border-radius: 6px; padding: 1px 7px; font-size: .95em; color: var(--ink); white-space: nowrap; }
+    /* miniatura do player */
+    .mock { --ph: #98ff45; --nx: #f13729; max-width: 300px; margin: 16px auto; border-radius: 22px; overflow: hidden; border: 6px solid #000; font-family: var(--cond); text-transform: uppercase; box-shadow: 0 10px 30px #0008; }
+    [data-theme=setubal] .mock { --ph: #00843d; --nx: #ffffff; }
+    [data-theme=setubal] .mock .nx { color: #111; } [data-theme=setubal] .mock .nx small { color: #111; }
+    .mock .t { background: #000; display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; color: #fff; }
+    .mock .t i { background: var(--red); width: 30px; height: 26px; display: grid; place-items: center; font-style: normal; }
+    .mock b { color: inherit; } .mock .t b { font-size: 1.3rem; }
+    .mock .f { background: var(--ph); color: #111; padding: 8px 10px 6px; text-align: center; }
+    [data-theme=setubal] .mock .f { color: #fff; }
+    .mock .f .r { display: flex; justify-content: space-between; font-size: .7rem; font-weight: 700; }
+    .mock .f h4 { margin: 18px 0 0; font-size: 1.3rem; } .mock .f .n { font-size: 4.2rem; line-height: 1; font-weight: 700; }
+    .mock .f .r2 { display: flex; justify-content: space-between; font-size: .8rem; font-weight: 700; margin-top: 14px; }
+    .mock .nx { background: var(--nx) repeating-linear-gradient(115deg, #ffffff22 0 10px, transparent 10px 22px); color: #fff; text-align: center; padding: 4px; border-top: 3px solid #000; }
+    .mock .nx small { color: #fff; font-size: .55rem; display: block; } .mock .nx b { font-size: 1.2rem; }
+    .mock .b { background: #000; color: #fff; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 6px; text-align: center; }
+    .mock .b small { color: #bbb; font-size: .5rem; display: block; } .mock .b strong { font-size: 1.8rem; line-height: 1; }
+    .mock .b .p { width: 46px; height: 40px; background: var(--accent); color: #111; border-radius: 4px; display: grid; place-items: center; font-size: 1.1rem; }
+    .num { counter-reset: n; list-style: none; padding: 0; }
+    .num li { counter-increment: n; position: relative; padding-left: 34px; }
+    .num li::before { content: counter(n); position: absolute; left: 0; top: 1px; width: 24px; height: 24px; border-radius: 50%; background: var(--accent); color: #111; font-weight: 800; display: grid; place-items: center; font-size: .8rem; }
+    table { width: 100%; border-collapse: collapse; margin: 8px 0 14px; font-size: .95rem; }
+    td { padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-align: top; color: #dedede; } td:first-child { color: var(--ink); font-weight: 600; width: 38%; }
+    @media (max-width: 420px) { .toc { columns: 1; } }
+  </style>
+</head>
+<body>
+<main class="man">
+  <header class="bar"><a href="./" aria-label="Voltar ao Ritmo">‹</a><h1>Manual do Ritmo</h1><span class="ib"></span></header>
+
+  <p class="lead">O Ritmo é um timer de treino por intervalos. Você monta o treino uma vez (exercício, descanso, quantas vezes repetir) e o app avisa com som, voz, cor e vibração quando trocar. Tudo fica no seu celular, funciona sem internet e não tem conta nem anúncio.</p>
+
+  <ul class="toc">
+    <li><a href="#atalho">1. Colocar na tela inicial</a></li>
+    <li><a href="#telas">2. As três abas</a></li>
+    <li><a href="#comecar">3. Primeiro treino</a></li>
+    <li><a href="#treino">4. A tela do treino</a></li>
+    <li><a href="#criar">5. Criar um timer</a></li>
+    <li><a href="#editor">6. Editar um timer</a></li>
+    <li><a href="#cronometro">7. Cronômetro</a></li>
+    <li><a href="#modelos">8. Modelos</a></li>
+    <li><a href="#sons">9. Sons e voz</a></li>
+    <li><a href="#ajustes">10. Ajustes e tema</a></li>
+    <li><a href="#diario">11. Diário</a></li>
+    <li><a href="#partilhar">12. Compartilhar e backup</a></li>
+    <li><a href="#dicas">13. Dicas para o iPhone</a></li>
+    <li><a href="#duvidas">14. Dúvidas comuns</a></li>
+  </ul>
+
+  <h2 id="atalho">1. Colocar na tela inicial</h2>
+  <h3>iPhone</h3>
+  <ol class="num">
+    <li>Abra <b>jefferstosprojeto.github.io/ritmo</b> no <b>Safari</b>.</li>
+    <li>Toque em <b>Compartilhar</b> (o quadrado com a seta para cima).</li>
+    <li>Toque em <b>Adicionar à Tela de Início</b> e depois em <b>Adicionar</b>.</li>
+  </ol>
+  <p>O ícone do Ritmo aparece junto dos outros apps e abre em tela cheia. Depois da primeira abertura, funciona sem internet.</p>
+  <h3>Android</h3>
+  <p>Abra o endereço no Chrome, toque no menu <b>⋮</b> e em <b>Instalar app</b>.</p>
+
+  <h2 id="telas">2. As três abas</h2>
+  <table>
+    <tr><td>Meus timers</td><td>Os seus treinos salvos. Toque num cartão para abrir. O <kbd>⋯</kbd> tem Editar, Compartilhar, Duplicar e Excluir. A lupa pesquisa pelo nome.</td></tr>
+    <tr><td>Modelos</td><td>34 treinos prontos em 8 categorias (HIIT, força, em casa, funcional, luta, corrida, alongamento e pirâmides).</td></tr>
+    <tr><td>Ajustes</td><td>Sons, tema de cores, diário, formato do tempo, backup e este manual.</td></tr>
+  </table>
+  <p>Cada cartão mostra a <b>cor</b> do timer, o <b>tempo total</b> e o <b>nome</b>. O cronômetro mostra um relógio no lugar do tempo, porque não tem fim.</p>
+
+  <h2 id="comecar">3. Primeiro treino em 3 toques</h2>
+  <ol class="num">
+    <li>Em <b>Meus timers</b>, toque em <b>Tabata</b>.</li>
+    <li>O treino abre <b>parado</b>. Confira o tempo e toque no botão verde <kbd>▶</kbd>.</li>
+    <li>Siga a cor da tela: amarelo prepara, verde é exercício, vermelho é descanso.</li>
+  </ol>
+  <div class="tip"><b>Dica:</b> antes do play você pode tocar em <kbd>Editar timer</kbd> para ajustar o treino na hora, ou em <kbd>Editar sons</kbd>.</div>
+
+  <h2 id="treino">4. A tela do treino</h2>
+  <div class="mock" aria-hidden="true">
+    <div class="t"><i>✕</i><span><b>03:27</b><br><small style="color:#ddd">Tabata</small></span></div>
+    <div class="f"><div class="r"><span>☰ Editar timer</span><span>Editar sons 🔊</span></div><h4>Exercício</h4><div class="n">00:14</div><div class="r2"><span>«</span><span>Ver intervalos</span><span>»</span></div></div>
+    <div class="nx"><small>A seguir</small><b>Descansar</b></div>
+    <div class="b"><div><small>Rondas restantes</small><strong style="color:var(--blue)">6</strong></div><div class="p">▶</div><div><small>Ciclos restantes</small><strong style="color:var(--yellow)">1</strong></div></div>
+  </div>
+  <table>
+    <tr><td>Cor da tela</td><td>A fase atual. Cada intervalo pode ter a sua própria cor.</td></tr>
+    <tr><td>Número grande</td><td>Quanto falta no intervalo.</td></tr>
+    <tr><td>Topo à direita</td><td>Quanto falta no treino inteiro. As faixas no topo enchem conforme o treino avança.</td></tr>
+    <tr><td>A seguir</td><td>O próximo intervalo, já na cor dele.</td></tr>
+    <tr><td>Rondas restantes</td><td>Quantas voltas da série ainda faltam, contando a atual.</td></tr>
+    <tr><td>Ciclos restantes</td><td>Quantas vezes o treino inteiro ainda vai se repetir.</td></tr>
+    <tr><td><kbd>▶</kbd> / <kbd>❚❚</kbd></td><td>Começar, pausar e continuar.</td></tr>
+    <tr><td><kbd>«</kbd> e <kbd>»</kbd></td><td>Voltar ou pular intervalo. Tocar <kbd>«</kbd> com mais de 2 segundos no intervalo recomeça o mesmo intervalo.</td></tr>
+    <tr><td>Alto-falante</td><td>Silencia só este treino.</td></tr>
+  </table>
+  <h3>Com o treino parado</h3>
+  <ul>
+    <li><b>Editar timer</b> (antes de começar): abre o editor e volta ao treino ao salvar.</li>
+    <li><b>Reiniciar</b> (depois de começar): volta ao início, sem sair.</li>
+    <li><b>Editar sons</b>: muda sons e voz e volta para o mesmo ponto.</li>
+    <li><b>Ver intervalos</b>: mostra a estrutura do treino com o intervalo atual destacado.</li>
+    <li><kbd>✕</kbd> sai do treino. Se você treinou 30 segundos ou mais, o treino entra no diário como <b>parcial</b>.</li>
+  </ul>
+  <p>Durante o treino esses botões somem, para a tela ficar limpa. Toque em pausa para vê-los de novo.</p>
+  <h3>No fim</h3>
+  <p>Aparece <b>Treino concluído!</b> com o tempo total. <kbd>Repetir</kbd> abre o mesmo treino de novo e <kbd>Concluído</kbd> volta para a lista. O treino é guardado no diário.</p>
+  <h3>Se o app fechar no meio</h3>
+  <p>Ao abrir de novo, a lista mostra <b>Treino interrompido</b>. Toque em <kbd>Continuar</kbd> para seguir do mesmo ponto, ou no <kbd>✕</kbd> para descartar.</p>
+  <p>Com o celular deitado, a tela do treino se reorganiza: o tempo fica à esquerda e o "a seguir" e os botões à direita.</p>
+
+  <h2 id="criar">5. Criar um timer</h2>
+  <p>Em <b>Meus timers</b>, toque no <kbd>+</kbd> verde. Escolha a base:</p>
+  <table>
+    <tr><td>Tabata</td><td>20 s de exercício e 10 s de descanso, 8 vezes.</td></tr>
+    <tr><td>Rondas</td><td>Blocos de 3 min com 1 min de pausa, bom para luta.</td></tr>
+    <tr><td>Cronômetro</td><td>Conta para cima, sem fim, com sinal a cada volta.</td></tr>
+    <tr><td>Personalizado</td><td>Um exercício e um descanso para você montar o resto.</td></tr>
+  </table>
+  <p>O ícone de seta no canto da janela importa um timer que alguém compartilhou com você.</p>
+  <p>Depois de escolher, o editor abre. Ao tocar no <kbd>✓</kbd>, o timer é salvo e abre pronto para começar.</p>
+
+  <h2 id="editor">6. Editar um timer</h2>
+  <p>Um treino é montado assim, de dentro para fora:</p>
+  <table>
+    <tr><td>Intervalo</td><td>Um trecho com nome e tempo: "Exercício 0:40", "Descansar 0:20", "Flexão 0:30".</td></tr>
+    <tr><td>Série</td><td>Um grupo de intervalos em sequência.</td></tr>
+    <tr><td>Rondas</td><td>Quantas vezes a série se repete.</td></tr>
+    <tr><td>Ciclos</td><td>Quantas vezes todas as séries se repetem.</td></tr>
+  </table>
+  <h3>Campos</h3>
+  <ul>
+    <li><b>Nome</b> e <b>bolinha de cor</b>: a cor aparece no cartão da lista.</li>
+    <li><b>Descrição breve</b>: uma linha que aparece embaixo do nome.</li>
+    <li><b>Preparar</b>: contagem antes de começar, para você se posicionar.</li>
+    <li><b>Série 1</b>: os intervalos. Toque num intervalo para mudar nome, tipo, som, cor e tempo.</li>
+    <li><b>+ Adicionar intervalo à série</b>: alterna exercício e descanso automaticamente.</li>
+    <li><b>Rondas</b>: repetições desta série.</li>
+    <li><b>+ Adicionar série</b>: cria outra série, por exemplo um aquecimento antes.</li>
+    <li><b>Ciclos</b> e <b>Descanso entre ciclos</b>: para repetir o treino todo com uma pausa maior no meio.</li>
+    <li><b>Relaxar</b>: um descanso final para desacelerar.</li>
+    <li><b>Pular o último descanso</b>: o treino termina no último exercício, sem um descanso inútil no fim.</li>
+  </ul>
+  <p>Campos tracejados com <kbd>+</kbd> estão vazios. Toque para adicionar. O tempo total aparece embaixo do título e muda na hora.</p>
+  <h3>Roletas</h3>
+  <p>Arraste a roleta para cima ou para baixo, ou toque num número para ir direto a ele. Toque no <kbd>✓</kbd> para confirmar.</p>
+  <h3>Opções da série</h3>
+  <p>O <kbd>⋯</kbd> ao lado de "Série" tem <b>Duplicar série</b>, <b>Mover para cima</b> e <b>Excluir série</b>.</p>
+  <h3>Exercício ou descanso?</h3>
+  <p>No intervalo, escolha o tipo. O tipo decide o que conta como "tempo em exercício" no diário e qual descanso é pulado no fim.</p>
+  <div class="tip"><b>Exemplo:</b> circuito de 3 exercícios, 3 voltas. Na série, crie Agachamento 0:40, Descansar 0:20, Flexão 0:40, Descansar 0:20, Prancha 0:40, Descansar 0:20. Deixe Rondas em 1, ponha Ciclos em 3 e Descanso entre ciclos em 1:00.</div>
+
+  <h2 id="cronometro">7. Cronômetro</h2>
+  <p>O cronômetro conta para cima, sem fim. Ele tem <b>Preparar</b> (5 s por padrão) e <b>Tempo de volta</b>: a cada volta (1 min por padrão) toca o som e a voz diz "Volta 2", "Volta 3"...</p>
+  <p>Embaixo aparece quantas voltas já foram completadas. Para parar, toque em pausa e depois no <kbd>✕</kbd>.</p>
+
+  <h2 id="modelos">8. Modelos</h2>
+  <p>Toque num modelo para usar na hora, sem salvar. No <kbd>⋯</kbd>:</p>
+  <ul>
+    <li><b>Adicionar aos meus timers</b>: salva uma cópia na sua lista.</li>
+    <li><b>Editar e salvar</b>: abre o editor para você ajustar antes de salvar.</li>
+    <li><b>Compartilhar</b>: manda o link do modelo.</li>
+  </ul>
+  <p>A lupa pesquisa por nome, descrição ou categoria (por exemplo "boxe" ou "corrida").</p>
+
+  <h2 id="sons">9. Sons e voz</h2>
+  <p>Abra em <b>Ajustes → Sons</b>, ou em <kbd>Editar sons</kbd> na tela do treino.</p>
+  <table>
+    <tr><td>Volume geral</td><td>Controla tudo.</td></tr>
+    <tr><td>Som na troca de intervalo</td><td>Toca um som quando começa cada intervalo.</td></tr>
+    <tr><td>Som padrão</td><td>O som usado quando o intervalo não tem um som próprio. São 22 sons em 5 grupos; toque em um para ouvir.</td></tr>
+    <tr><td>Volume do som</td><td>Só os sons, sem mexer na voz.</td></tr>
+    <tr><td>Contagem 3, 2, 1</td><td>Bipes nos últimos 3 segundos de cada intervalo.</td></tr>
+    <tr><td>Tique-taque</td><td>Um tique a cada segundo.</td></tr>
+    <tr><td>Avisos de voz</td><td>Liga a voz do celular. Dentro dela: <b>Nome do intervalo</b>, <b>Faltam 10 segundos</b> (intervalos de 20 s ou mais), <b>Metade</b> e <b>Volume da voz</b>.</td></tr>
+    <tr><td>Vibrar</td><td>Vibra na troca. O iPhone não deixa sites vibrarem; funciona no Android.</td></tr>
+    <tr><td>Tocar junto com a música</td><td>Ligado: o som toca por cima da sua música. Desligado: no iPhone, o som toca mesmo com o botão de silencioso ativo.</td></tr>
+  </table>
+  <p>Cada intervalo, o Preparar e o Relaxar também podem ter <b>som próprio</b> ou <b>sem som</b>: abra o intervalo no editor e toque em <b>Som</b>.</p>
+
+  <h2 id="ajustes">10. Ajustes e tema</h2>
+  <table>
+    <tr><td>Tema</td><td><b>Clássico</b>: amarelo, verde e vermelho. <b>Verde e branco</b>: as cores do Vitória de Setúbal, com o app em verde, o exercício em verde, o descanso em branco e o preparo em verde-claro.</td></tr>
+    <tr><td>Flash da tela</td><td>A tela pisca em branco na troca de intervalo, para ver de longe.</td></tr>
+    <tr><td>Cores suaves</td><td>Cores menos fortes no treino, melhor em lugar escuro.</td></tr>
+    <tr><td>Abrir o último timer</td><td>Ao abrir o app, vai direto para o último treino usado.</td></tr>
+    <tr><td>Formato do tempo</td><td><b>00:00</b> (minutos e segundos), <b>0:00.0</b> (com décimos) ou <b>00:00.00</b> (com centésimos).</td></tr>
+    <tr><td>Meta de treinos por semana</td><td>Usada no diário.</td></tr>
+    <tr><td>Restaurar timers iniciais</td><td>Traz de volta Tabata, Rondas e Cronômetro se você os apagou.</td></tr>
+  </table>
+
+  <h2 id="diario">11. Diário</h2>
+  <p>Em <b>Ajustes → Diário de treinos</b>. Mostra quantos treinos você fez na semana contra a sua meta, o tempo ativo, um gráfico por dia e a lista de treinos com data, hora e duração.</p>
+  <p>Treinos encerrados antes do fim aparecem como <b>parcial</b>. Toque no <kbd>✕</kbd> de um registro para apagá-lo.</p>
+
+  <h2 id="partilhar">12. Compartilhar, importar e backup</h2>
+  <h3>Mandar um timer para alguém</h3>
+  <p>No <kbd>⋯</kbd> do timer, toque em <b>Compartilhar</b> e escolha WhatsApp, Mensagens ou outro app. O timer vai dentro do próprio link; nenhum servidor guarda nada.</p>
+  <h3>Receber</h3>
+  <p>Abra o link recebido. O Ritmo pergunta se quer <b>Adicionar</b> aos seus timers ou <b>Só abrir</b>. Se o link abrir no Safari em vez do app, copie o link e use <kbd>+</kbd> → ícone de importar → <b>Colar</b> → <b>Importar</b>.</p>
+  <h3>Backup</h3>
+  <p>Os dados ficam só neste celular. Em <b>Ajustes → Exportar backup</b> você salva um arquivo com timers, diário e ajustes (guarde no iCloud Drive ou mande para você). Em outro celular, use <b>Importar backup</b>.</p>
+  <div class="tip"><b>Atenção:</b> apagar os dados do Safari ou remover o atalho pode apagar os seus timers. Faça um backup de vez em quando.</div>
+
+  <h2 id="dicas">13. Dicas para o iPhone</h2>
+  <ul>
+    <li><b>Deixe a tela acesa.</b> O Ritmo pede para a tela não apagar durante o treino. Com a tela bloqueada, o tempo continua certo, mas o iPhone pode calar os sons e a voz.</li>
+    <li><b>Silencioso ligado?</b> Desligue "Tocar junto com a música" em Sons, para os avisos tocarem mesmo assim.</li>
+    <li><b>Sem voz?</b> A voz usa as vozes do iPhone. Confira em Ajustes do iPhone → Acessibilidade → Conteúdo Falado → Vozes se existe uma voz em português.</li>
+    <li><b>Primeiro toque:</b> o iPhone só libera o som depois de um toque na tela. Por isso o som começa quando você aperta o play.</li>
+    <li><b>Atualizações</b> chegam sozinhas. Se algo parecer antigo, feche o app e abra de novo.</li>
+  </ul>
+
+  <h2 id="duvidas">14. Dúvidas comuns</h2>
+  <h3>Por que o tempo total parece menor do que a soma?</h3>
+  <p>Porque "Pular o último descanso" está ligado: o descanso depois do último exercício não é contado. Desligue no editor se quiser.</p>
+  <h3>Mudei um modelo e ele não apareceu nos meus timers.</h3>
+  <p>Modelos usados direto não são salvos. Use <b>Adicionar aos meus timers</b> ou <b>Editar e salvar</b>.</p>
+  <h3>Apaguei um timer sem querer.</h3>
+  <p>Se foi um dos três iniciais, use <b>Restaurar timers iniciais</b>. Os outros só voltam por um backup.</p>
+  <h3>Lanterna e timer na tela bloqueada?</h3>
+  <p>Um app instalado pelo navegador não pode usar a lanterna nem mostrar o tempo na tela bloqueada do iPhone. Use o Flash da tela e mantenha a tela acesa.</p>
+
+  <p style="margin-top:36px"><a class="btn" href="./">Voltar ao Ritmo</a></p>
+</main>
+</body>
+</html>
