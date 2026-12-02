@@ -1,7 +1,7 @@
 import { expand, total, locate, Clock, crossed, workOverlap, sanitize, fmt, fmtClock, short, ink, encode, decode, uid, COLORS, DEF, MAX_STEPS, PHASE_NAME } from './engine.js';
 import { CATEGORIES, blank } from './templates.js';
 import { store, FORMATS, DEFAULTS } from './store.js';
-import { unlock, wake, play, preview, speak, hush, rest, GROUPS, SOUNDS } from './audio.js';
+import { unlock, wake, play, preview, speak, hush, rest, audioInfo, GROUPS, SOUNDS } from './audio.js';
 
 // ---------- utilidades ----------
 const root = document.getElementById('app');
@@ -64,7 +64,7 @@ const warn = ok => { if (!ok) toast('Sem espaço para salvar neste aparelho'); r
 const norm = s => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 const p2 = v => String(v).padStart(2, '0');
 // mesma versão de sw.js; aparece em Ajustes
-const APP_VERSION = '5';
+const APP_VERSION = '6';
 // Temas: as cores guardadas são as da paleta base; cada tema as troca na hora de mostrar.
 const THEMES = {
   classico: { name: 'Clássico', hint: 'Amarelo, verde e vermelho', bar: '#1d1d1d', map: ['#feff3c', '#ff8d28', '#f13729', '#98ff45', '#0088ff', '#cb30e0'] },
@@ -553,7 +553,7 @@ function viewSounds(back = () => go('ajustes')) {
   const tog = (k, n, t) => toggle(n, t, st[k], v => { st[k] = v; save(); if (k === 'voice') paint(); });
   const slider = (k, n, test) => h('label', { class: 'row' }, h('b', {}, n), h('input', { type: 'range', min: '0', max: '100', value: String(st[k]), onchange: e => { st[k] = +e.target.value; save(); test(); } }));
   const paint = () => put(page, bar(ib('back', 'Voltar', back), 'Sons'), h('div', { class: 'ed' },
-    h('button', { class: 'btn', onclick: () => { preview(st.defaultSound, st); setTimeout(() => speak('Som funcionando', { ...st, voice: true }), 900); setTimeout(rest, 4000); } }, icon('sound'), 'Testar som'),
+    h('button', { class: 'btn', onclick: () => viewSoundTest(() => { full(); show(page); paint(); }) }, icon('sound'), 'Testar som'),
     h('p', { class: 'hint' }, 'Não ouviu? Confira o volume e o botão de silencioso do iPhone. Para tocar mesmo no silencioso, desligue "Tocar junto com a música" lá embaixo.'),
     slider('volume', 'Volume geral', () => preview(st.defaultSound, st)),
     h('h3', {}, 'Som do intervalo'),
@@ -570,6 +570,35 @@ function viewSounds(back = () => go('ajustes')) {
     tog('mixMusic', 'Tocar junto com a música', 'Ligado: segue o botão de silencioso do iPhone. Desligado: toca mesmo no silencioso, mas pausa a música'),
     h('button', { class: 'link danger', onclick: () => { for (const k of ['volume', 'defaultSound', 'intervalSound', 'soundVolume', 'voice', 'countdown', 'ten', 'half', 'sayName', 'voiceVolume', 'tick', 'vibrate', 'mixMusic']) st[k] = DEFAULTS[k]; save(); paint(); toast('Sons padrão restaurados'); } }, icon('redo'), 'Restaurar sons padrão')));
   full(); show(page); paint();
+}
+
+/** Teste de som: três caminhos diferentes e o que o aparelho respondeu. */
+function viewSoundTest(back) {
+  const st = store.settings();
+  const log = h('pre', { class: 'diag', 'aria-live': 'polite' });
+  const line = t => { log.textContent += t + String.fromCharCode(10); };
+  const info = () => { const i = audioInfo(); line(`áudio: ${i.state} · sessão: ${i.session} · ${i.rate} Hz`); };
+  const step = (n, title, hint, fn) => h('div', { class: 'row tst' }, h('div', { class: 'row-l' }, h('b', {}, `${n}. ${title}`), h('small', {}, hint)), h('button', { class: 'btn small', onclick: fn }, 'Tocar'));
+  show(bar(ib('back', 'Voltar', () => { rest(); back(); }), 'Teste de som'), h('div', { class: 'ed' },
+    h('p', { class: 'hint' }, 'Toque em cada botão e veja se ouve. Depois me conte quais tocaram, ou mande uma captura desta tela.'),
+    step(1, 'Sino do app', 'O som normal dos avisos', () => {
+      preview(st.defaultSound, st); line('1 sino pedido'); setTimeout(info, 400);
+    }),
+    step(2, 'Arquivo de áudio', 'Outro jeito de tocar, que ignora o silencioso', () => {
+      const a = new Audio('sounds/teste.wav'); a.setAttribute('playsinline', '');
+      a.play().then(() => line('2 arquivo: tocando')).catch(e => line('2 arquivo: erro ' + e.name));
+    }),
+    step(3, 'Voz', 'A voz do aparelho falando', () => {
+      if (!('speechSynthesis' in window)) return line('3 voz: sem suporte');
+      const u = new SpeechSynthesisUtterance('Som funcionando'); u.lang = 'pt-BR'; u.volume = 1;
+      u.onstart = () => line('3 voz: começou'); u.onend = () => line('3 voz: terminou'); u.onerror = e => line('3 voz: erro ' + e.error);
+      speechSynthesis.speak(u); const i = audioInfo(); line(`3 voz pedida · vozes: ${i.voices} · português: ${i.pt}`);
+    }),
+    h('p', { class: 'hint' }, `Silencioso: ${st.mixMusic ? '"Tocar junto com a música" ligado, o botão de silencioso cala o app' : 'configurado para tocar mesmo no silencioso'}.`),
+    log));
+  const i = audioInfo();
+  line(`aparelho: ${navigator.userAgent.match(/\(([^)]+)\)/)?.[1] ?? '?'}`);
+  line(`modo: ${standalone() ? 'atalho na tela de início' : 'navegador'} · web audio: ${i.webaudio ? 'sim' : 'não'} · sessão: ${i.session}`);
 }
 
 // ---------- diário ----------

@@ -101,3 +101,15 @@ export function speak(text, st) {
   speechSynthesis.speak(u);
 }
 export const hush = () => window.speechSynthesis?.cancel();
+
+/** Estado do áudio, para a tela de teste. */
+export function audioInfo() {
+  return {
+    webaudio: !!(window.AudioContext || window.webkitAudioContext),
+    state: ctx ? ctx.state : 'não criado',
+    rate: ctx ? ctx.sampleRate : 0,
+    session: navigator.audioSession ? navigator.audioSession.type : 'sem suporte',
+    voices: 'speechSynthesis' in window ? speechSynthesis.getVoices().length : -1,
+    pt: 'speechSynthesis' in window ? (speechSynthesis.getVoices().find(v => /^pt/i.test(v.lang))?.name ?? 'nenhuma') : '—',
+  };
+}
