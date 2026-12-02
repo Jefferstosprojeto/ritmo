@@ -1,5 +1,7 @@
-// Sons sintetizados no aparelho (nenhum arquivo de áudio) e voz do sistema.
-let ctx = null, gain = null, keeper = null;
+// Avisos tocam por arquivos de áudio (sounds/fx, gerados por tools/gen-sounds.mjs): no iPhone
+// é o jeito que toca com mais segurança. A síntese abaixo fica só como reserva.
+let ctx = null, gain = null, keeper = null, pool = null, turn = 0;
+const POOL = 4;
 
 /**
  * Precisa ser chamado dentro de um toque do usuário (regra do iOS).
@@ -7,9 +9,14 @@ let ctx = null, gain = null, keeper = null;
  * de reprodução: os avisos tocam mesmo com o botão de silencioso ligado.
  */
 export function unlock(settings) {
+  try { if (navigator.audioSession) navigator.audioSession.type = settings.mixMusic ? 'ambient' : 'playback'; } catch { /* opcional */ }
+  // o iPhone só deixa tocar depois que cada player tocou uma vez dentro de um toque
+  if (!pool) {
+    pool = Array.from({ length: POOL }, () => { const a = new Audio(); a.setAttribute('playsinline', ''); a.preload = 'auto'; return a; });
+    for (const a of pool) { a.src = 'sounds/silencio.wav'; a.play().then(() => { if (a.src.endsWith('silencio.wav')) a.pause(); }).catch(() => {}); }
+  }
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) return;
-  try { if (navigator.audioSession) navigator.audioSession.type = settings.mixMusic ? 'ambient' : 'playback'; } catch { /* opcional */ }
   if (!ctx) {
     ctx = new AC();
     gain = ctx.createGain();
@@ -79,7 +86,19 @@ const BANK = {
 };
 
 function out(name, level) {
-  if (!ctx || !BANK[name]) return;
+  if (!BANK[name]) return;
+  if (pool) {
+    const a = pool[turn++ % POOL];
+    try {
+      a.pause(); a.src = 'sounds/fx/' + name + '.wav'; a.volume = Math.min(1, Math.max(0, level)); a.currentTime = 0;
+      a.play().catch(() => synth(name, level));
+      return;
+    } catch { /* cai na síntese */ }
+  }
+  synth(name, level);
+}
+function synth(name, level) {
+  if (!ctx) return;
   const go = () => { gain.gain.value = level; BANK[name](); };
   // o iPhone libera o áudio um instante depois do toque: espera em vez de perder o som
   if (ctx.state === 'running') go();
@@ -106,6 +125,7 @@ export const hush = () => window.speechSynthesis?.cancel();
 export function audioInfo() {
   return {
     webaudio: !!(window.AudioContext || window.webkitAudioContext),
+    files: pool ? 'prontos' : 'não iniciados',
     state: ctx ? ctx.state : 'não criado',
     rate: ctx ? ctx.sampleRate : 0,
     session: navigator.audioSession ? navigator.audioSession.type : 'sem suporte',

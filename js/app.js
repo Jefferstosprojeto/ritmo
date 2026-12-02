@@ -64,7 +64,7 @@ const warn = ok => { if (!ok) toast('Sem espaço para salvar neste aparelho'); r
 const norm = s => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 const p2 = v => String(v).padStart(2, '0');
 // mesma versão de sw.js; aparece em Ajustes
-const APP_VERSION = '6';
+const APP_VERSION = '7';
 // Temas: as cores guardadas são as da paleta base; cada tema as troca na hora de mostrar.
 const THEMES = {
   classico: { name: 'Clássico', hint: 'Amarelo, verde e vermelho', bar: '#1d1d1d', map: ['#feff3c', '#ff8d28', '#f13729', '#98ff45', '#0088ff', '#cb30e0'] },

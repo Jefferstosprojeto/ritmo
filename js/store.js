@@ -13,7 +13,7 @@ export const FORMATS = ['00:00', '0:00.0', '00:00.00'];
 export const DEFAULTS = {
   volume: 90, defaultSound: 'sino', intervalSound: true, soundVolume: 100,
   voice: true, countdown: true, ten: true, half: false, sayName: true, voiceVolume: 100,
-  tick: false, vibrate: true, mixMusic: true,
+  tick: false, vibrate: true, mixMusic: false, audioRev: 2,
   flash: false, soft: false, openLast: false, format: '00:00', weeklyGoal: 3, lastId: '', theme: 'classico',
 };
 
@@ -22,6 +22,8 @@ const cleanSettings = s => {
   for (const k of Object.keys(o)) if (s && typeof s[k] === typeof o[k]) o[k] = s[k];
   if (s && typeof s.sound === 'boolean' && !s.sound) o.intervalSound = o.voice = false; // ajuste da v1
   if (s?.workSound && SOUNDS[s.workSound] && !s.defaultSound) o.defaultSound = s.workSound;
+  // v7: o padrão passou a tocar mesmo no silencioso (muita gente não ouvia nada)
+  if (o.audioRev !== 2) { o.mixMusic = false; o.audioRev = 2; }
   if (!SOUNDS[o.defaultSound]) o.defaultSound = DEFAULTS.defaultSound;
   if (!FORMATS.includes(o.format)) o.format = DEFAULTS.format;
   if (!['classico', 'setubal'].includes(o.theme)) o.theme = DEFAULTS.theme;
